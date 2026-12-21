@@ -82,6 +82,22 @@
             android:exported="false"
             android:theme="@style/RehanHubTheme" />
 
+        <!-- Rehan Hub Pro, Cloud Tools Store & Full-Screen Code Editor -->
+        <activity
+            android:name="com.termux.rehan.ToolsStoreActivity"
+            android:exported="false"
+            android:theme="@style/RehanHubTheme" />
+
+        <activity
+            android:name="com.termux.rehan.GetProActivity"
+            android:exported="false"
+            android:theme="@style/RehanHubTheme" />
+
+        <activity
+            android:name="com.termux.rehan.CodeEditorActivity"
+            android:exported="false"
+            android:theme="@style/RehanHubTheme" />
+
         <!-- Termux Terminal Screen -->
         <activity
             android:name=".app.TermuxActivity"
@@ -178,7 +194,7 @@
             android:grantUriPermissions="true"
             android:permission="android.permission.MANAGE_DOCUMENTS">
             <intent-filter>
-                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+                <action android:name="android.intent.action.DOCUMENTS_PROVIDER" />
             </intent-filter>
         </provider>
 
@@ -188,6 +204,16 @@
             android:exported="true"
             android:grantUriPermissions="true"
             android:permission="${TERMUX_PACKAGE_NAME}.permission.RUN_COMMAND" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <receiver
             android:name=".app.TermuxOpenReceiver"
