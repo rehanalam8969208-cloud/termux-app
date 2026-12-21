@@ -1,19 +1,17 @@
 package com.termux.app;
 
 import android.app.Dialog;
-import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
-import android.net.Uri;
-import android.os.Build;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
-import android.os.Environment;
-import android.provider.Settings;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
@@ -59,11 +57,13 @@ public class FileExplorerActivity extends AppCompatActivity {
         View chipSd = findViewById(R.id.chip_sd);
         View chipOpenTerm = findViewById(R.id.chip_open_term);
 
+        // Hide SD Card button — keep workspace strictly inside Termux ~/Workspace
+        if (chipSd != null) chipSd.setVisibility(View.GONE);
+
         btnBack.setOnClickListener(v -> HubThemeHelper.finishWithSlide(this));
         btnNew.setOnClickListener(v -> showNewItemDialog());
         chipUp.setOnClickListener(v -> goUp());
-        chipHome.setOnClickListener(v -> loadDir(getHomeDir()));
-        chipSd.setOnClickListener(v -> loadDir(Environment.getExternalStorageDirectory()));
+        chipHome.setOnClickListener(v -> loadDir(getWorkspaceDir()));
         chipOpenTerm.setOnClickListener(v -> {
             String safePath = currentDir.getAbsolutePath().replace("'", "'\\''");
             HubThemeHelper.openTerminal(this, "cd '" + safePath + "' && ls -la --color=auto");
@@ -73,12 +73,11 @@ public class FileExplorerActivity extends AppCompatActivity {
         HubThemeHelper.attachPressAnim(btnNew);
         HubThemeHelper.attachPressAnim(chipUp);
         HubThemeHelper.attachPressAnim(chipHome);
-        HubThemeHelper.attachPressAnim(chipSd);
         HubThemeHelper.attachPressAnim(chipOpenTerm);
 
         HubThemeHelper.applyFontTree(getWindow().getDecorView(), this);
         HubThemeHelper.applyWallpaper(this, bgImage, bgOverlay, false);
-        loadDir(getHomeDir());
+        loadDir(getWorkspaceDir());
     }
 
     @Override
@@ -90,82 +89,57 @@ public class FileExplorerActivity extends AppCompatActivity {
 
     @Override
     public void onBackPressed() {
-        File home = getHomeDir();
-        if (currentDir != null && !currentDir.equals(home) && currentDir.getParentFile() != null && currentDir.getParentFile().canRead()) {
+        File ws = getWorkspaceDir();
+        if (currentDir != null && !currentDir.equals(ws) && currentDir.getParentFile() != null) {
             loadDir(currentDir.getParentFile());
         } else {
             HubThemeHelper.finishWithSlide(this);
         }
     }
 
-    private File getHomeDir() {
+    private File getWorkspaceDir() {
         File home = CoderThemeInstaller.getHomeDir(this);
-        if (!home.exists()) {
+        File ws = new File(home, "Workspace");
+        if (!ws.exists()) {
             //noinspection ResultOfMethodCallIgnored
-            home.mkdirs();
+            ws.mkdirs();
         }
-        return home;
+        return ws;
     }
 
     private void goUp() {
-        if (currentDir == null) return;
+        File ws = getWorkspaceDir();
+        if (currentDir == null || currentDir.equals(ws)) {
+            Toast.makeText(this, "Aap Workspace ke main folder mein hain", Toast.LENGTH_SHORT).show();
+            return;
+        }
         File parent = currentDir.getParentFile();
-        if (parent != null && parent.canRead()) {
+        if (parent != null && parent.getAbsolutePath().startsWith(ws.getAbsolutePath())) {
             loadDir(parent);
         } else {
-            Toast.makeText(this, "Parent folder accessible nahi hai", Toast.LENGTH_SHORT).show();
+            loadDir(ws);
         }
     }
 
     private void loadDir(File dir) {
         if (dir == null) return;
+        File ws = getWorkspaceDir();
+        if (!dir.getAbsolutePath().startsWith(ws.getAbsolutePath())) {
+            dir = ws;
+        }
         currentDir = dir;
-        String homePath = getHomeDir().getAbsolutePath();
+        String wsPath = ws.getAbsolutePath();
         String abs = dir.getAbsolutePath();
-        tvCurrentPath.setText(abs.startsWith(homePath) ? "~" + abs.substring(homePath.length()) : abs);
+        tvCurrentPath.setText("~/Workspace" + abs.substring(wsPath.length()));
 
         filesContainer.removeAllViews();
         File[] files = dir.listFiles();
 
-        if (files == null) {
-            LinearLayout warn = new LinearLayout(this);
-            warn.setOrientation(LinearLayout.VERTICAL);
-            warn.setBackgroundResource(R.drawable.glass_card_subtle);
-            warn.setPadding(HubThemeHelper.dp(this, 16), HubThemeHelper.dp(this, 16), HubThemeHelper.dp(this, 16), HubThemeHelper.dp(this, 16));
-
-            TextView msg = new TextView(this);
-            msg.setText("Storage access abhi allow nahi hai. Niche button se permission dein.");
-            msg.setTag("font_sans");
-            msg.setTextColor(0xFFE6EDF3);
-            msg.setTextSize(13);
-            warn.addView(msg);
-
-            TextView btnPerm = new TextView(this);
-            btnPerm.setText("GRANT STORAGE ACCESS");
-            btnPerm.setTag("font_mono_bold");
-            btnPerm.setTextColor(0xFF04101C);
-            btnPerm.setTextSize(11);
-            btnPerm.setGravity(Gravity.CENTER);
-            btnPerm.setBackgroundResource(R.drawable.glass_pill_primary);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, HubThemeHelper.dp(this, 40)
-            );
-            lp.setMargins(0, HubThemeHelper.dp(this, 12), 0, 0);
-            btnPerm.setLayoutParams(lp);
-            btnPerm.setPadding(HubThemeHelper.dp(this, 16), 0, HubThemeHelper.dp(this, 16), 0);
-            btnPerm.setOnClickListener(v -> requestAllFilesOrTermuxStorage());
-            warn.addView(btnPerm);
-
-            filesContainer.addView(warn);
-            HubThemeHelper.applyFontTree(filesContainer, this);
-            return;
-        }
-
-        if (files.length == 0) {
+        if (files == null || files.length == 0) {
             TextView empty = new TextView(this);
-            empty.setText("// This folder is empty");
+            empty.setText("// Workspace khaali hai — upar '+ New' se file ya folder banayein.\n// Kisi bhi file par Long Press karke Rename ya Delete kar sakte hain.");
             empty.setTag("font_mono");
-            empty.setTextColor(0xFF64748B);
+            empty.setTextColor(0xFF94A3B8);
             empty.setTextSize(12);
             empty.setPadding(HubThemeHelper.dp(this, 8), HubThemeHelper.dp(this, 24), HubThemeHelper.dp(this, 8), HubThemeHelper.dp(this, 24));
             filesContainer.addView(empty);
@@ -186,7 +160,8 @@ public class FileExplorerActivity extends AppCompatActivity {
             row.setBackgroundResource(R.drawable.glass_card);
             row.setClickable(true);
             row.setFocusable(true);
-            row.setPadding(HubThemeHelper.dp(this, 12), HubThemeHelper.dp(this, 12), HubThemeHelper.dp(this, 10), HubThemeHelper.dp(this, 12));
+            row.setLongClickable(true);
+            row.setPadding(HubThemeHelper.dp(this, 12), HubThemeHelper.dp(this, 12), HubThemeHelper.dp(this, 14), HubThemeHelper.dp(this, 12));
             LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             );
@@ -226,7 +201,7 @@ public class FileExplorerActivity extends AppCompatActivity {
             tvName.setText(f.getName());
             tvName.setTag("font_mono_bold");
             tvName.setTextColor(0xFFE6EDF3);
-            tvName.setTextSize(12.5f);
+            tvName.setTextSize(13f);
             tvName.setSingleLine(true);
             info.addView(tvName);
 
@@ -234,19 +209,9 @@ public class FileExplorerActivity extends AppCompatActivity {
             tvMeta.setTag("font_mono");
             tvMeta.setTextColor(0xFF64748B);
             tvMeta.setTextSize(10f);
-            tvMeta.setText(f.isDirectory() ? "FOLDER" : formatSize(f.length()));
+            tvMeta.setText(f.isDirectory() ? "FOLDER  •  Long press for options" : formatSize(f.length()) + "  •  Long press for options");
             info.addView(tvMeta);
             row.addView(info);
-
-            ImageButton btnDel = new ImageButton(this);
-            btnDel.setImageResource(R.drawable.ic_hub_delete);
-            btnDel.setColorFilter(0xFFFF6B6B);
-            btnDel.setBackgroundResource(R.drawable.icon_badge_danger);
-            int dSize = HubThemeHelper.dp(this, 32);
-            btnDel.setLayoutParams(new LinearLayout.LayoutParams(dSize, dSize));
-            btnDel.setPadding(HubThemeHelper.dp(this, 8), HubThemeHelper.dp(this, 8), HubThemeHelper.dp(this, 8), HubThemeHelper.dp(this, 8));
-            btnDel.setOnClickListener(v -> showConfirmDelete(f));
-            row.addView(btnDel);
 
             row.setOnClickListener(v -> {
                 if (f.isDirectory()) {
@@ -256,12 +221,157 @@ public class FileExplorerActivity extends AppCompatActivity {
                 }
             });
 
+            row.setOnLongClickListener(v -> {
+                showLongPressMenu(f);
+                return true;
+            });
+
             HubThemeHelper.attachPressAnim(row);
             filesContainer.addView(row);
         }
 
         HubThemeHelper.applyFontTree(filesContainer, this);
         HubThemeHelper.animateStaggeredChildren(filesContainer, this);
+    }
+
+    private void showLongPressMenu(final File target) {
+        final Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        int pad = HubThemeHelper.dp(this, 18);
+        root.setPadding(pad, pad, pad, pad);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0xF50B1220);
+        bg.setCornerRadius(HubThemeHelper.dp(this, 16));
+        bg.setStroke(HubThemeHelper.dp(this, 1), 0x5500E5FF);
+        root.setBackground(bg);
+
+        TextView tvTitle = new TextView(this);
+        tvTitle.setText(target.getName());
+        tvTitle.setTextColor(0xFFFFFFFF);
+        tvTitle.setTextSize(15f);
+        tvTitle.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        tvTitle.setPadding(0, 0, 0, HubThemeHelper.dp(this, 14));
+        root.addView(tvTitle);
+
+        if (!target.isDirectory()) {
+            Button btnRun = makeMenuBtn("Run in Terminal", 0xFF16A34A);
+            btnRun.setOnClickListener(v -> {
+                dialog.dismiss();
+                String safePath = target.getAbsolutePath().replace("'", "'\\''");
+                String lower = target.getName().toLowerCase(Locale.US);
+                String cmd;
+                if (lower.endsWith(".py")) cmd = "python '" + safePath + "'";
+                else if (lower.endsWith(".sh")) cmd = "bash '" + safePath + "'";
+                else if (lower.endsWith(".js")) cmd = "node '" + safePath + "'";
+                else cmd = "cat '" + safePath + "'";
+                HubThemeHelper.openTerminal(this, cmd);
+            });
+            root.addView(btnRun);
+        }
+
+        Button btnRename = makeMenuBtn("Rename", 0xFF0EA5E9);
+        btnRename.setOnClickListener(v -> {
+            dialog.dismiss();
+            showRenameDialog(target);
+        });
+        root.addView(btnRename);
+
+        Button btnDelete = makeMenuBtn("Delete", 0xFFDC2626);
+        btnDelete.setOnClickListener(v -> {
+            dialog.dismiss();
+            showConfirmDelete(target);
+        });
+        root.addView(btnDelete);
+
+        Button btnCancel = makeMenuBtn("Cancel", 0xFF334155);
+        btnCancel.setOnClickListener(v -> dialog.dismiss());
+        root.addView(btnCancel);
+
+        dialog.setContentView(root);
+        Window w = dialog.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            w.setLayout(getResources().getDisplayMetrics().widthPixels - HubThemeHelper.dp(this, 48), ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        dialog.show();
+    }
+
+    private Button makeMenuBtn(String text, int bgColor) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setAllCaps(false);
+        b.setTextColor(0xFFFFFFFF);
+        b.setTextSize(13.5f);
+        b.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(bgColor);
+        d.setCornerRadius(HubThemeHelper.dp(this, 10));
+        b.setBackground(d);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, HubThemeHelper.dp(this, 42));
+        lp.setMargins(0, 0, 0, HubThemeHelper.dp(this, 8));
+        b.setLayoutParams(lp);
+        return b;
+    }
+
+    private void showRenameDialog(final File target) {
+        final Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        int pad = HubThemeHelper.dp(this, 18);
+        root.setPadding(pad, pad, pad, pad);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0xF50B1220);
+        bg.setCornerRadius(HubThemeHelper.dp(this, 16));
+        bg.setStroke(HubThemeHelper.dp(this, 1), 0x5500E5FF);
+        root.setBackground(bg);
+
+        TextView tvTitle = new TextView(this);
+        tvTitle.setText("Rename");
+        tvTitle.setTextColor(0xFF00E5FF);
+        tvTitle.setTextSize(15f);
+        tvTitle.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        root.addView(tvTitle);
+
+        EditText et = new EditText(this);
+        et.setText(target.getName());
+        et.setTextColor(0xFFFFFFFF);
+        et.setTextSize(14f);
+        GradientDrawable etBg = new GradientDrawable();
+        etBg.setColor(0xFF161F33);
+        etBg.setCornerRadius(HubThemeHelper.dp(this, 10));
+        et.setBackground(etBg);
+        et.setPadding(HubThemeHelper.dp(this, 12), HubThemeHelper.dp(this, 10), HubThemeHelper.dp(this, 12), HubThemeHelper.dp(this, 10));
+        LinearLayout.LayoutParams etLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        etLp.setMargins(0, HubThemeHelper.dp(this, 12), 0, HubThemeHelper.dp(this, 14));
+        et.setLayoutParams(etLp);
+        root.addView(et);
+
+        Button btnSave = makeMenuBtn("Save New Name", 0xFF16A34A);
+        btnSave.setOnClickListener(v -> {
+            String newName = et.getText().toString().trim();
+            if (newName.isEmpty()) return;
+            File dest = new File(target.getParentFile(), newName);
+            boolean ok = target.renameTo(dest);
+            Toast.makeText(this, ok ? "Renamed" : "Rename failed", Toast.LENGTH_SHORT).show();
+            dialog.dismiss();
+            loadDir(currentDir);
+        });
+        root.addView(btnSave);
+
+        dialog.setContentView(root);
+        Window w = dialog.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            w.setLayout(getResources().getDisplayMetrics().widthPixels - HubThemeHelper.dp(this, 48), ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        dialog.show();
     }
 
     private int getFileTint(String name) {
@@ -276,18 +386,6 @@ public class FileExplorerActivity extends AppCompatActivity {
         if (bytes < 1024) return bytes + " B";
         if (bytes < 1024 * 1024) return String.format(Locale.US, "%.1f KB", bytes / 1024.0);
         return String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0));
-    }
-
-    private void requestAllFilesOrTermuxStorage() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            try {
-                Intent i = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
-                i.setData(Uri.parse("package:" + getPackageName()));
-                startActivity(i);
-                return;
-            } catch (Exception ignored) {}
-        }
-        HubThemeHelper.openTerminal(this, "termux-setup-storage");
     }
 
     private boolean saveTextFile(File file, String text, boolean showToast) {
