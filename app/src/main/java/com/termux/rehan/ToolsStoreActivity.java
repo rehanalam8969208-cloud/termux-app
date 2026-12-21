@@ -10,6 +10,8 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.termux.R;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
