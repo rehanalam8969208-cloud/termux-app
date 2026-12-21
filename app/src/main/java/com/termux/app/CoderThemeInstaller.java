@@ -22,6 +22,7 @@ public final class CoderThemeInstaller {
     private static final String KEY_INSTALL_VERSION = "coder_setup_version";
     private static final int SETUP_VERSION = 3;
     private static final String BASHRC_MARKER = "# >>> REHAN_HUB_CODER_PROMPT >>>";
+    private static final String BASHRC_END_MARKER = "# <<< REHAN_HUB_CODER_PROMPT <<<";
 
     public static final String EXTRA_KEYS_CODER =
         "[['ESC','TAB','/','-','HOME','UP','END','PGUP'],['CTRL','ALT','{','}','|','LEFT','DOWN','RIGHT','PGDN']]";
@@ -252,10 +253,9 @@ public final class CoderThemeInstaller {
             if (!homeDir.exists()) homeDir.mkdirs();
             File bashrc = new File(homeDir, ".bashrc");
             String existing = readString(bashrc);
-            if (existing.contains(BASHRC_MARKER)) return;
 
             String snippet =
-                "\n" + BASHRC_MARKER + "\n" +
+                BASHRC_MARKER + "\n" +
                 "export TERM=xterm-256color\n" +
                 "export CLICOLOR=1\n" +
                 "export LS_COLORS='di=1;36:ln=1;35:ex=1;32:*.py=1;32:*.sh=1;33:*.java=1;33:*.xml=0;35:*.json=0;36:*.zip=1;31:*.apk=1;32'\n" +
@@ -267,17 +267,30 @@ public final class CoderThemeInstaller {
                 "alias cls='clear'\n" +
                 "alias hub='clear && echo -e \"\\033[1;36mRehan Hub\\033[0m // \\033[1;32mTermux Ready\\033[0m\"'\n" +
                 "_rh_prompt() {\n" +
-                "  local code=$?\n" +
-                "  if [ $code -eq 0 ]; then\n" +
+                "  local _rh_code=$?\n" +
+                "  if [ \"$_rh_code\" -eq 0 ]; then\n" +
                 "    PS1='\\[\\e[1;36m\\]rehan\\[\\e[0m\\]@\\[\\e[1;35m\\]termux\\[\\e[0m\\]:\\[\\e[1;32m\\]\\w\\[\\e[0m\\]\\n\\[\\e[1;36m\\]>\\[\\e[0m\\] '\n" +
                 "  else\n" +
-                "    PS1='\\[\\e[1;36m\\]rehan\\[\\e[0m\\]@\\[\\e[1;35m\\]termux\\[\\e[0m\\]:\\[\\e[1;32m\\]\\w\\[\\e[0m\\] \\[\\e[1;31m\\][err:$code]\\[\\e[0m\\]\\n\\[\\e[1;31m\\]>\\[\\e[0m\\] '\n" +
+                "    PS1='\\[\\e[1;36m\\]rehan\\[\\e[0m\\]@\\[\\e[1;35m\\]termux\\[\\e[0m\\]:\\[\\e[1;32m\\]\\w\\[\\e[0m\\] \\[\\e[1;31m\\][err:'\"${_rh_code}\"']\\[\\e[0m\\]\\n\\[\\e[1;31m\\]>\\[\\e[0m\\] '\n" +
                 "  fi\n" +
                 "}\n" +
                 "PROMPT_COMMAND=_rh_prompt\n" +
-                "# <<< REHAN_HUB_CODER_PROMPT <<<\n";
+                BASHRC_END_MARKER + "\n";
 
-            writeString(bashrc, existing + snippet);
+            if (existing.contains(BASHRC_MARKER)) {
+                int start = existing.indexOf(BASHRC_MARKER);
+                int end = existing.indexOf(BASHRC_END_MARKER, start);
+                if (end != -1 && existing.substring(start, end).contains("local code=$?")) {
+                    int afterEnd = end + BASHRC_END_MARKER.length();
+                    if (afterEnd < existing.length() && existing.charAt(afterEnd) == '\n') {
+                        afterEnd++;
+                    }
+                    writeString(bashrc, existing.substring(0, start) + snippet + existing.substring(afterEnd));
+                }
+                return;
+            }
+
+            writeString(bashrc, existing + "\n" + snippet);
         } catch (Exception ignored) {
         }
     }
