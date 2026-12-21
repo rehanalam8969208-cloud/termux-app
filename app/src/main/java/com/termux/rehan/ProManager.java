@@ -1,17 +1,39 @@
 package com.termux.rehan;
 
+import android.app.Activity;
+import android.app.Dialog;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
 import android.provider.Settings;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
 
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
 
 public class ProManager {
     public static final String FIREBASE_DB_URL = "https://rehanalam-eed30-default-rtdb.firebaseio.com";
@@ -24,6 +46,10 @@ public class ProManager {
     private static final String KEY_EXPIRES_AT = "pro_expires_at";
     private static final String KEY_PLAN = "pro_plan";
     private static final String KEY_TRIAL_USED = "trial_used";
+    private static final String KEY_FIRST_SEEN = "first_seen_ts";
+    private static final String KEY_TOOLS_CACHE = "cached_tools_json";
+    private static final String KEY_LAST_BROADCAST_ID = "last_seen_broadcast_id";
+    private static final String PREFIX_TOOL_INSTALLED = "tool_installed_";
 
     public static String getDeviceId(Context ctx) {
         String id = Settings.Secure.getString(ctx.getContentResolver(), Settings.Secure.ANDROID_ID);
@@ -50,6 +76,7 @@ public class ProManager {
                 .putLong(KEY_EXPIRES_AT, expiresAtMillis)
                 .putString(KEY_PLAN, planName)
                 .apply();
+        registerUserPing(ctx);
     }
 
     public static boolean isTrialUsedLocal(Context ctx) {
@@ -60,13 +87,308 @@ public class ProManager {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_TRIAL_USED, true).apply();
     }
 
+    // --- Tools Store Cache & Installed State ---
+
+    public static String getCachedToolsJson(Context ctx) {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_TOOLS_CACHE, "");
+    }
+
+    public static void saveCachedToolsJson(Context ctx, String json) {
+        if (json == null) return;
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_TOOLS_CACHE, json).apply();
+    }
+
+    public static boolean isToolInstalled(Context ctx, String toolId, String checkPath) {
+        if (checkPath != null && !checkPath.trim().isEmpty()) {
+            String p = checkPath.trim();
+            if (p.startsWith("~/")) {
+                p = "/data/data/" + ctx.getPackageName() + "/files/home/" + p.substring(2);
+            } else if (p.startsWith("$PREFIX/")) {
+                p = "/data/data/" + ctx.getPackageName() + "/files/usr/" + p.substring(8);
+            }
+            if (new File(p).exists()) return true;
+        }
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getBoolean(PREFIX_TOOL_INSTALLED + toolId, false);
+    }
+
+    public static void markToolInstalled(Context ctx, String toolId, boolean installed) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(PREFIX_TOOL_INSTALLED + toolId, installed)
+                .apply();
+    }
+
     public interface Callback {
         void onResult(boolean success, String message);
     }
 
-    /**
-     * Activates a 3-day free trial locked to 1 device via Firebase REST API.
-     */
+    public static class AdminStats {
+        public int totalUsers;
+        public int activeToday;
+        public int activeNow;
+        public int proUsers;
+        public List<String> recentKeys = new ArrayList<>();
+    }
+
+    public interface StatsCallback {
+        void onStats(AdminStats stats, String error);
+    }
+
+    // --- Live Users Tracking ---
+
+    public static void registerUserPing(Context ctx) {
+        final Context appCtx = ctx.getApplicationContext();
+        new Thread(() -> {
+            try {
+                SharedPreferences sp = appCtx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+                long now = System.currentTimeMillis();
+                long firstSeen = sp.getLong(KEY_FIRST_SEEN, 0L);
+                if (firstSeen == 0L) {
+                    firstSeen = now;
+                    sp.edit().putLong(KEY_FIRST_SEEN, firstSeen).apply();
+                }
+                String deviceId = getDeviceId(appCtx);
+                JSONObject body = new JSONObject();
+                body.put("model", Build.MANUFACTURER + " " + Build.MODEL);
+                body.put("android", Build.VERSION.RELEASE);
+                body.put("firstSeen", firstSeen);
+                body.put("lastSeen", now);
+                body.put("pro", isProActive(appCtx));
+                body.put("plan", getPlanName(appCtx));
+                body.put("expiresAt", getExpiryTime(appCtx));
+                httpPut(FIREBASE_DB_URL + "/users/" + deviceId + ".json", body.toString());
+            } catch (Exception ignored) {
+            }
+        }).start();
+    }
+
+    // --- Broadcast Pop-up Checker for All Users ---
+
+    public static void checkBroadcastPopup(final Activity activity) {
+        if (activity == null) return;
+        new Thread(() -> {
+            try {
+                String res = httpGet(FIREBASE_DB_URL + "/broadcast.json");
+                if (res == null || res.trim().isEmpty() || res.trim().equals("null")) return;
+                JSONObject obj = new JSONObject(res);
+                boolean active = obj.optBoolean("active", false);
+                if (!active) return;
+
+                String id = obj.optString("id", "");
+                String title = obj.optString("title", "Announcement");
+                String message = obj.optString("message", "");
+                String link = obj.optString("link", "").trim();
+                if (message.isEmpty()) return;
+
+                SharedPreferences sp = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+                String lastSeenId = sp.getString(KEY_LAST_BROADCAST_ID, "");
+                if (!id.isEmpty() && id.equals(lastSeenId)) return;
+
+                activity.runOnUiThread(() -> {
+                    if (activity.isFinishing() || activity.isDestroyed()) return;
+                    showBroadcastDialog(activity, id, title, message, link);
+                });
+            } catch (Exception ignored) {
+            }
+        }).start();
+    }
+
+    private static void showBroadcastDialog(Activity activity, String id, String title, String message, String link) {
+        Dialog dialog = new Dialog(activity);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setCancelable(true);
+
+        int pad = dp(activity, 20);
+        LinearLayout root = new LinearLayout(activity);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(pad, pad, pad, pad);
+
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0xF50B1220);
+        bg.setCornerRadius(dp(activity, 18));
+        bg.setStroke(dp(activity, 1), 0x6600E5FF);
+        root.setBackground(bg);
+
+        TextView tvTag = new TextView(activity);
+        tvTag.setText("REHAN HUB NOTICE");
+        tvTag.setTextColor(0xFF00E5FF);
+        tvTag.setTextSize(10f);
+        tvTag.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        root.addView(tvTag);
+
+        TextView tvTitle = new TextView(activity);
+        tvTitle.setText(title);
+        tvTitle.setTextColor(0xFFFFFFFF);
+        tvTitle.setTextSize(18f);
+        tvTitle.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        tvTitle.setPadding(0, dp(activity, 6), 0, dp(activity, 10));
+        root.addView(tvTitle);
+
+        TextView tvMsg = new TextView(activity);
+        tvMsg.setText(message);
+        tvMsg.setTextColor(0xFFD1D5DB);
+        tvMsg.setTextSize(14f);
+        tvMsg.setPadding(0, 0, 0, dp(activity, 18));
+        root.addView(tvMsg);
+
+        LinearLayout btnRow = new LinearLayout(activity);
+        btnRow.setOrientation(LinearLayout.HORIZONTAL);
+        btnRow.setGravity(Gravity.END);
+
+        if (!link.isEmpty()) {
+            Button btnLink = new Button(activity);
+            btnLink.setText("Open Link");
+            btnLink.setAllCaps(false);
+            btnLink.setTextColor(0xFFFFFFFF);
+            GradientDrawable linkBg = new GradientDrawable();
+            linkBg.setColor(0xFF2563EB);
+            linkBg.setCornerRadius(dp(activity, 10));
+            btnLink.setBackground(linkBg);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, dp(activity, 40));
+            lp.setMargins(0, 0, dp(activity, 10), 0);
+            btnLink.setLayoutParams(lp);
+            btnLink.setPadding(dp(activity, 14), 0, dp(activity, 14), 0);
+            btnLink.setOnClickListener(v -> {
+                activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                        .edit().putString(KEY_LAST_BROADCAST_ID, id).apply();
+                dialog.dismiss();
+                try {
+                    activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(link)));
+                } catch (Exception e) {
+                    Toast.makeText(activity, "Invalid link", Toast.LENGTH_SHORT).show();
+                }
+            });
+            btnRow.addView(btnLink);
+        }
+
+        Button btnOk = new Button(activity);
+        btnOk.setText("OK");
+        btnOk.setAllCaps(false);
+        btnOk.setTextColor(0xFF04101C);
+        btnOk.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        GradientDrawable okBg = new GradientDrawable();
+        okBg.setColor(0xFF00E5FF);
+        okBg.setCornerRadius(dp(activity, 10));
+        btnOk.setBackground(okBg);
+        btnOk.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(activity, 40)));
+        btnOk.setPadding(dp(activity, 20), 0, dp(activity, 20), 0);
+        btnOk.setOnClickListener(v -> {
+            activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                    .edit().putString(KEY_LAST_BROADCAST_ID, id).apply();
+            dialog.dismiss();
+        });
+        btnRow.addView(btnOk);
+
+        root.addView(btnRow);
+        dialog.setContentView(root);
+        Window w = dialog.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            w.setLayout(activity.getResources().getDisplayMetrics().widthPixels - dp(activity, 40),
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        dialog.show();
+    }
+
+    // --- Admin Panel Firebase Actions ---
+
+    public static void fetchAdminStats(StatsCallback cb) {
+        new Thread(() -> {
+            try {
+                AdminStats stats = new AdminStats();
+                long now = System.currentTimeMillis();
+                long dayMs = 24L * 60L * 60L * 1000L;
+                long onlineMs = 15L * 60L * 1000L;
+
+                String usersRes = httpGet(FIREBASE_DB_URL + "/users.json");
+                if (usersRes != null && !usersRes.trim().isEmpty() && !usersRes.trim().equals("null")) {
+                    JSONObject usersObj = new JSONObject(usersRes);
+                    Iterator<String> it = usersObj.keys();
+                    while (it.hasNext()) {
+                        String k = it.next();
+                        JSONObject u = usersObj.optJSONObject(k);
+                        if (u == null) continue;
+                        stats.totalUsers++;
+                        long lastSeen = u.optLong("lastSeen", 0L);
+                        if (now - lastSeen <= dayMs) stats.activeToday++;
+                        if (now - lastSeen <= onlineMs) stats.activeNow++;
+                        long exp = u.optLong("expiresAt", 0L);
+                        if (exp > now) stats.proUsers++;
+                    }
+                }
+
+                String keysRes = httpGet(FIREBASE_DB_URL + "/keys.json");
+                if (keysRes != null && !keysRes.trim().isEmpty() && !keysRes.trim().equals("null")) {
+                    JSONObject keysObj = new JSONObject(keysRes);
+                    Iterator<String> it = keysObj.keys();
+                    while (it.hasNext()) {
+                        String code = it.next();
+                        JSONObject kObj = keysObj.optJSONObject(code);
+                        if (kObj == null) continue;
+                        String plan = kObj.optString("plan", kObj.optInt("days", 30) + "d");
+                        String usedBy = kObj.optString("usedBy", "");
+                        String status = usedBy.isEmpty() ? "UNUSED" : "USED";
+                        stats.recentKeys.add(code + "  •  " + plan + "  [" + status + "]");
+                    }
+                }
+                cb.onStats(stats, null);
+            } catch (Exception e) {
+                cb.onStats(null, e.getMessage());
+            }
+        }).start();
+    }
+
+    public static void generateAndSaveKey(int days, String planName, Callback cb) {
+        new Thread(() -> {
+            try {
+                String chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+                SecureRandom rnd = new SecureRandom();
+                StringBuilder code = new StringBuilder("RHN-");
+                for (int i = 0; i < 4; i++) code.append(chars.charAt(rnd.nextInt(chars.length())));
+                code.append("-");
+                for (int i = 0; i < 4; i++) code.append(chars.charAt(rnd.nextInt(chars.length())));
+                String finalKey = code.toString();
+
+                JSONObject body = new JSONObject();
+                body.put("days", days);
+                body.put("plan", planName);
+                body.put("usedBy", "");
+                body.put("createdAt", System.currentTimeMillis());
+
+                boolean ok = httpPut(FIREBASE_DB_URL + "/keys/" + finalKey + ".json", body.toString());
+                if (ok) {
+                    cb.onResult(true, finalKey);
+                } else {
+                    cb.onResult(false, "Firebase save failed");
+                }
+            } catch (Exception e) {
+                cb.onResult(false, "Error: " + e.getMessage());
+            }
+        }).start();
+    }
+
+    public static void sendBroadcastPopup(boolean active, String title, String message, String link, Callback cb) {
+        new Thread(() -> {
+            try {
+                JSONObject body = new JSONObject();
+                body.put("id", String.valueOf(System.currentTimeMillis()));
+                body.put("active", active);
+                body.put("title", title == null ? "" : title.trim());
+                body.put("message", message == null ? "" : message.trim());
+                body.put("link", link == null ? "" : link.trim());
+                boolean ok = httpPut(FIREBASE_DB_URL + "/broadcast.json", body.toString());
+                cb.onResult(ok, ok ? (active ? "Pop-up sent to all users!" : "Pop-up turned OFF.") : "Failed to update Firebase.");
+            } catch (Exception e) {
+                cb.onResult(false, "Error: " + e.getMessage());
+            }
+        }).start();
+    }
+
+    // --- Free Trial & Key Activation ---
+
     public static void activateFreeTrial(Context ctx, Callback cb) {
         if (isTrialUsedLocal(ctx)) {
             cb.onResult(false, "Free trial has already been used on this device.");
@@ -101,10 +423,6 @@ public class ProManager {
         }).start();
     }
 
-    /**
-     * Verifies a Pro unlock key from Firebase: /keys/<CODE>.json
-     * Expected JSON in Firebase: { "days": 30, "plan": "Monthly", "usedBy": "" }
-     */
     public static void verifyUnlockKey(Context ctx, String rawKey, Callback cb) {
         String key = rawKey == null ? "" : rawKey.trim().toUpperCase();
         if (key.isEmpty()) {
@@ -174,5 +492,10 @@ public class ProManager {
         int code = conn.getResponseCode();
         conn.disconnect();
         return code >= 200 && code < 300;
+    }
+
+    private static int dp(Context ctx, int val) {
+        return Math.round(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, val, ctx.getResources().getDisplayMetrics()));
     }
 }
