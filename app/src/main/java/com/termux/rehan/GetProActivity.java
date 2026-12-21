@@ -1,10 +1,13 @@
 package com.termux.rehan;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
-import android.view.Gravity;
 import android.widget.Button;
-import android.widget.LinearLayout;
+import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -12,128 +15,99 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.termux.R;
 
-import org.json.JSONArray;
-import org.json.JSONObject;
+import java.net.URLEncoder;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 
-public class ToolsStoreActivity extends AppCompatActivity {
+public class GetProActivity extends AppCompatActivity {
 
-    private LinearLayout container;
+    private String selectedPlan = "Monthly (₹49)";
     private TextView tvStatus;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_tools_store);
+        setContentView(R.layout.activity_get_pro);
 
-        container = findViewById(R.id.tools_container);
-        tvStatus = findViewById(R.id.tv_store_status);
+        tvStatus = findViewById(R.id.tv_pro_status);
         Button btnBack = findViewById(R.id.btn_back);
-        Button btnRefresh = findViewById(R.id.btn_refresh);
-        Button btnPro = findViewById(R.id.btn_get_pro);
+        Button btnTrial = findViewById(R.id.btn_start_trial);
+        Button btnPlanMonthly = findViewById(R.id.btn_plan_monthly);
+        Button btnPlanQuarterly = findViewById(R.id.btn_plan_quarterly);
+        Button btnPlanYearly = findViewById(R.id.btn_plan_yearly);
+        Button btnCopyUpi = findViewById(R.id.btn_copy_upi);
+        Button btnWhatsApp = findViewById(R.id.btn_whatsapp_support);
+        Button btnActivateKey = findViewById(R.id.btn_activate_key);
+        EditText etKey = findViewById(R.id.et_unlock_key);
+        TextView tvUpi = findViewById(R.id.tv_upi_id);
+
+        tvUpi.setText(ProManager.UPI_ID + " (" + ProManager.PAYEE_NAME + ")");
+        refreshStatus();
 
         btnBack.setOnClickListener(v -> finish());
-        btnPro.setOnClickListener(v -> startActivity(new Intent(this, GetProActivity.class)));
-        btnRefresh.setOnClickListener(v -> loadTools());
 
-        loadTools();
-    }
+        btnPlanMonthly.setOnClickListener(v -> {
+            selectedPlan = "Monthly (₹49)";
+            Toast.makeText(this, "Selected: " + selectedPlan, Toast.LENGTH_SHORT).show();
+        });
+        btnPlanQuarterly.setOnClickListener(v -> {
+            selectedPlan = "3 Months (₹119)";
+            Toast.makeText(this, "Selected: " + selectedPlan, Toast.LENGTH_SHORT).show();
+        });
+        btnPlanYearly.setOnClickListener(v -> {
+            selectedPlan = "1 Year (₹349)";
+            Toast.makeText(this, "Selected: " + selectedPlan, Toast.LENGTH_SHORT).show();
+        });
 
-    @Override
-    protected void onResume() {
-        super.onResume();
-        loadTools();
-    }
+        btnTrial.setOnClickListener(v -> {
+            btnTrial.setEnabled(false);
+            btnTrial.setText("Checking...");
+            ProManager.activateFreeTrial(this, (ok, msg) -> runOnUiThread(() -> {
+                btnTrial.setEnabled(true);
+                btnTrial.setText("Start 3-Day Free Trial");
+                Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+                refreshStatus();
+            }));
+        });
 
-    private void loadTools() {
-        tvStatus.setText("Loading tools from GitHub...");
-        container.removeAllViews();
-        new Thread(() -> {
+        btnCopyUpi.setOnClickListener(v -> {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            cm.setPrimaryClip(ClipData.newPlainText("UPI ID", ProManager.UPI_ID));
+            Toast.makeText(this, "UPI ID copied: " + ProManager.UPI_ID, Toast.LENGTH_SHORT).show();
+        });
+
+        btnWhatsApp.setOnClickListener(v -> {
             try {
-                String json = ProManager.httpGet(ProManager.GITHUB_TOOLS_JSON_URL);
-                if (json == null || json.trim().isEmpty()) {
-                    runOnUiThread(() -> tvStatus.setText("Could not load tools.json. Check repo visibility."));
-                    return;
-                }
-                JSONArray arr = new JSONArray(json);
-                runOnUiThread(() -> {
-                    tvStatus.setText(arr.length() + " tools available");
-                    boolean isPro = ProManager.isProActive(this);
-                    for (int i = 0; i < arr.length(); i++) {
-                        JSONObject item = arr.optJSONObject(i);
-                        if (item != null) addToolCard(item, isPro);
-                    }
-                });
+                String message = "Hi Rehan, I want to activate Rehan Hub Pro. Selected plan: " + selectedPlan
+                        + ". Device ID: " + ProManager.getDeviceId(this);
+                String url = "https://wa.me/" + ProManager.WHATSAPP_NUMBER + "?text=" + URLEncoder.encode(message, "UTF-8");
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
             } catch (Exception e) {
-                runOnUiThread(() -> tvStatus.setText("Error: " + e.getMessage()));
+                Toast.makeText(this, "Unable to open WhatsApp", Toast.LENGTH_SHORT).show();
             }
-        }).start();
+        });
+
+        btnActivateKey.setOnClickListener(v -> {
+            String key = etKey.getText().toString().trim();
+            btnActivateKey.setEnabled(false);
+            btnActivateKey.setText("Verifying...");
+            ProManager.verifyUnlockKey(this, key, (ok, msg) -> runOnUiThread(() -> {
+                btnActivateKey.setEnabled(true);
+                btnActivateKey.setText("Activate Key");
+                Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+                refreshStatus();
+            }));
+        });
     }
 
-    private void addToolCard(JSONObject item, boolean isPro) {
-        String name = item.optString("name", "Unnamed Tool");
-        String desc = item.optString("desc", "");
-        String category = item.optString("category", "TOOL");
-        String cmd = item.optString("cmd", "");
-        boolean requiresPro = item.optBoolean("pro", false);
-
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackgroundColor(0xFF161B22);
-        card.setPadding(36, 30, 36, 30);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(0, 0, 0, 24);
-        card.setLayoutParams(lp);
-
-        TextView tvTitle = new TextView(this);
-        tvTitle.setText(name + (requiresPro ? "  [PRO]" : "  [FREE]"));
-        tvTitle.setTextColor(requiresPro ? 0xFFF59E0B : 0xFF22D3EE);
-        tvTitle.setTextSize(16f);
-        card.addView(tvTitle);
-
-        TextView tvCat = new TextView(this);
-        tvCat.setText(category);
-        tvCat.setTextColor(0xFF9CA3AF);
-        tvCat.setTextSize(11f);
-        card.addView(tvCat);
-
-        TextView tvDesc = new TextView(this);
-        tvDesc.setText(desc);
-        tvDesc.setTextColor(0xFFE5E7EB);
-        tvDesc.setTextSize(13f);
-        tvDesc.setPadding(0, 10, 0, 18);
-        card.addView(tvDesc);
-
-        Button btn = new Button(this);
-        btn.setGravity(Gravity.CENTER);
-        if (requiresPro && !isPro) {
-            btn.setText("Unlock with Pro");
-            btn.setBackgroundColor(0xFFD97706);
-            btn.setTextColor(0xFFFFFFFF);
-            btn.setOnClickListener(v -> startActivity(new Intent(this, GetProActivity.class)));
+    private void refreshStatus() {
+        if (ProManager.isProActive(this)) {
+            String date = new SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
+                    .format(new Date(ProManager.getExpiryTime(this)));
+            tvStatus.setText("ACTIVE: " + ProManager.getPlanName(this) + " (Valid until " + date + ")");
         } else {
-            btn.setText("Install & Run");
-            btn.setBackgroundColor(0xFF0EA5E9);
-            btn.setTextColor(0xFFFFFFFF);
-            btn.setOnClickListener(v -> runInTerminal(cmd));
-        }
-        card.addView(btn);
-        container.addView(card);
-    }
-
-    private void runInTerminal(String cmd) {
-        if (cmd == null || cmd.trim().isEmpty()) {
-            Toast.makeText(this, "No command configured for this tool.", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        Intent intent = new Intent();
-        intent.setAction("com.termux.RUN_COMMAND");
-        intent.setClassName(getPackageName(), "com.termux.app.TermuxActivity");
-        intent.putExtra("rehan_auto_cmd", cmd);
-        try {
-            startActivity(intent);
-        } catch (Exception e) {
-            Toast.makeText(this, "Command: " + cmd, Toast.LENGTH_LONG).show();
+            tvStatus.setText("Current Plan: Free");
         }
     }
 }
