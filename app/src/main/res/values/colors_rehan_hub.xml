@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="hub_bg_deep">#05080F</color>
+    <color name="hub_surface_dark">#0A101D</color>
+    <color name="hub_surface_elevated">#111827</color>
+    <color name="hub_accent_cyan">#00E5FF</color>
+    <color name="hub_accent_blue">#38BDF8</color>
+    <color name="hub_accent_green">#3FB950</color>
+    <color name="hub_accent_amber">#FBBF24</color>
+    <color name="hub_accent_red">#FF6B6B</color>
+    <color name="hub_accent_purple">#C084FC</color>
+    <color name="hub_text_primary">#E6EDF3</color>
+    <color name="hub_text_secondary">#94A3B8</color>
+    <color name="hub_text_muted">#64748B</color>
+    <color name="hub_border_glass">#3338BDF8</color>
+</resources>

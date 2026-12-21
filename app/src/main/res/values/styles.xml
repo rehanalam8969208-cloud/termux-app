@@ -1,17 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <style name="TermuxAlertDialogStyle" parent="@android:style/Theme.Material.Light.Dialog.Alert">
-        <!-- Seen in buttons on alert dialog: -->
-        <item name="android:colorAccent">#212121</item>
+    <style name="TermuxAlertDialogStyle" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">@color/hub_accent_cyan</item>
+        <item name="android:colorBackground">@color/hub_surface_dark</item>
+        <item name="android:textColorPrimary">@color/hub_text_primary</item>
+        <item name="android:textColorSecondary">@color/hub_text_secondary</item>
+        <item name="android:windowBackground">@drawable/glass_dialog_bg</item>
     </style>
 
     <style name="TermuxActivity.Drawer.ButtonBarStyle.Light" parent="@style/Widget.MaterialComponents.Button.TextButton">
-        <item name="android:textColor">@color/black</item>
+        <item name="android:textColor">@color/hub_accent_blue</item>
     </style>
 
     <style name="TermuxActivity.Drawer.ButtonBarStyle.Dark" parent="@style/Widget.MaterialComponents.Button.TextButton">
-        <item name="android:textColor">@color/white</item>
+        <item name="android:textColor">@color/hub_accent_cyan</item>
+    </style>
+
+    <style name="RehanHubTheme" parent="@style/Theme.TermuxApp.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/hub_bg_deep</item>
+        <item name="android:statusBarColor">@color/hub_bg_deep</item>
+        <item name="android:navigationBarColor">@color/hub_bg_deep</item>
+        <item name="colorAccent">@color/hub_accent_cyan</item>
+        <item name="colorPrimary">@color/hub_accent_cyan</item>
+        <item name="colorPrimaryDark">@color/hub_bg_deep</item>
+        <item name="android:alertDialogTheme">@style/TermuxAlertDialogStyle</item>
+        <item name="android:textColorPrimary">@color/hub_text_primary</item>
+        <item name="android:textColorSecondary">@color/hub_text_secondary</item>
     </style>
 
 </resources>
