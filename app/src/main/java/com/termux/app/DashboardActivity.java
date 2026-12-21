@@ -17,6 +17,7 @@ import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.termux.R;
+import com.termux.rehan.AdminPanelHelper;
 import com.termux.rehan.GetProActivity;
 import com.termux.rehan.ProManager;
 import com.termux.rehan.ToolsStoreActivity;
@@ -33,6 +34,9 @@ public class DashboardActivity extends AppCompatActivity {
     private ProgressBar pbRam, pbDisk;
     private LinearLayout quickRunStrip;
     private long lastWallpaperTs = -1L;
+
+    private int adminTapCount = 0;
+    private long lastAdminTapTime = 0L;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -52,6 +56,22 @@ public class DashboardActivity extends AppCompatActivity {
         pbRam = findViewById(R.id.pb_ram);
         pbDisk = findViewById(R.id.pb_disk);
         quickRunStrip = findViewById(R.id.quick_run_strip);
+
+        TextView tvTitle = findViewById(R.id.tv_title);
+        if (tvTitle != null) {
+            tvTitle.setOnClickListener(v -> {
+                long now = System.currentTimeMillis();
+                if (now - lastAdminTapTime > 2000L) {
+                    adminTapCount = 0;
+                }
+                lastAdminTapTime = now;
+                adminTapCount++;
+                if (adminTapCount >= 5) {
+                    adminTapCount = 0;
+                    AdminPanelHelper.showPasswordDialog(this);
+                }
+            });
+        }
 
         ImageButton btnMenu = findViewById(R.id.btn_menu);
         ImageButton btnThemeQuick = findViewById(R.id.btn_theme_quick);
@@ -86,6 +106,10 @@ public class DashboardActivity extends AppCompatActivity {
         updateSystemStatus();
         updateProStatus();
         HubThemeHelper.animateStaggeredChildren(hubContent, this);
+
+        // Track live user count & check for admin broadcast pop-up
+        ProManager.registerUserPing(this);
+        ProManager.checkBroadcastPopup(this);
     }
 
     @Override
