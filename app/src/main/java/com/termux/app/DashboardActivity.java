@@ -107,9 +107,9 @@ public class DashboardActivity extends AppCompatActivity {
         updateProStatus();
         HubThemeHelper.animateStaggeredChildren(hubContent, this);
 
-        // Track live user count & check for admin broadcast pop-up
         ProManager.registerUserPing(this);
         ProManager.checkBroadcastPopup(this);
+        ProManager.prefetchToolsSilently(this);
     }
 
     @Override
