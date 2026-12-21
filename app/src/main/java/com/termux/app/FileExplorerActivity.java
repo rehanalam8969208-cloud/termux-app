@@ -1,9 +1,6 @@
 package com.termux.app;
 
 import android.app.Dialog;
-import android.content.ClipData;
-import android.content.ClipboardManager;
-import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
@@ -17,7 +14,6 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
-import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
@@ -29,17 +25,15 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.termux.R;
+import com.termux.rehan.FileOpenerHelper;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Locale;
 
 public class FileExplorerActivity extends AppCompatActivity {
-
-    private static final int MAX_EDIT_BYTES = 131072; // 128 KB safe cap
 
     private ImageView bgImage;
     private View bgOverlay;
@@ -258,7 +252,7 @@ public class FileExplorerActivity extends AppCompatActivity {
                 if (f.isDirectory()) {
                     loadDir(f);
                 } else {
-                    openCodeEditor(f);
+                    FileOpenerHelper.openFile(this, f);
                 }
             });
 
@@ -294,105 +288,6 @@ public class FileExplorerActivity extends AppCompatActivity {
             } catch (Exception ignored) {}
         }
         HubThemeHelper.openTerminal(this, "termux-setup-storage");
-    }
-
-    private boolean isBinaryFile(File f) {
-        FileInputStream fis = null;
-        try {
-            fis = new FileInputStream(f);
-            byte[] buf = new byte[512];
-            int n = fis.read(buf);
-            if (n <= 0) return false;
-            int nulls = 0;
-            for (int i = 0; i < n; i++) {
-                if (buf[i] == 0) nulls++;
-            }
-            return nulls > 2;
-        } catch (Exception e) {
-            return false;
-        } finally {
-            if (fis != null) try { fis.close(); } catch (Exception ignored) {}
-        }
-    }
-
-    private void openCodeEditor(final File file) {
-        if (isBinaryFile(file)) {
-            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Path", file.getAbsolutePath()));
-            Toast.makeText(this, "Binary file (" + formatSize(file.length()) + ") — path copied!", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        if (file.length() > MAX_EDIT_BYTES) {
-            Toast.makeText(this, "File 128 KB se badi hai — Terminal mein open karein", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        String content = "";
-        FileInputStream fis = null;
-        try {
-            byte[] data = new byte[(int) file.length()];
-            fis = new FileInputStream(file);
-            int total = 0;
-            while (total < data.length) {
-                int r = fis.read(data, total, data.length - total);
-                if (r < 0) break;
-                total += r;
-            }
-            content = new String(data, 0, total, StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            Toast.makeText(this, "Read error: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-            return;
-        } finally {
-            if (fis != null) try { fis.close(); } catch (Exception ignored) {}
-        }
-
-        final Dialog dialog = new Dialog(this);
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        View view = LayoutInflater.from(this).inflate(R.layout.dialog_code_editor, null);
-        dialog.setContentView(view);
-        Window w = dialog.getWindow();
-        if (w != null) {
-            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            w.setLayout(getResources().getDisplayMetrics().widthPixels - HubThemeHelper.dp(this, 28), ViewGroup.LayoutParams.WRAP_CONTENT);
-            w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        }
-
-        TextView tvTitle = view.findViewById(R.id.tv_editor_title);
-        final EditText etBody = view.findViewById(R.id.et_editor_body);
-        TextView btnCopy = view.findViewById(R.id.btn_editor_copy);
-        TextView btnRun = view.findViewById(R.id.btn_editor_run);
-        TextView btnSave = view.findViewById(R.id.btn_editor_save);
-
-        tvTitle.setText(file.getName());
-        etBody.setText(content);
-
-        String lower = file.getName().toLowerCase(Locale.US);
-        if (lower.endsWith(".py") || lower.endsWith(".sh")) {
-            btnRun.setVisibility(View.VISIBLE);
-            final String cmd = (lower.endsWith(".py") ? "python '" : "bash '")
-                + file.getAbsolutePath().replace("'", "'\\''") + "'";
-            btnRun.setOnClickListener(v -> {
-                saveTextFile(file, etBody.getText().toString(), false);
-                dialog.dismiss();
-                HubThemeHelper.openTerminal(this, cmd);
-            });
-        }
-
-        view.findViewById(R.id.btn_editor_close).setOnClickListener(v -> dialog.dismiss());
-        btnCopy.setOnClickListener(v -> {
-            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText(file.getName(), etBody.getText().toString()));
-            Toast.makeText(this, "Code copied", Toast.LENGTH_SHORT).show();
-        });
-        btnSave.setOnClickListener(v -> {
-            if (saveTextFile(file, etBody.getText().toString(), true)) {
-                dialog.dismiss();
-                loadDir(currentDir);
-            }
-        });
-
-        HubThemeHelper.applyFontTree(view, this);
-        dialog.show();
     }
 
     private boolean saveTextFile(File file, String text, boolean showToast) {
