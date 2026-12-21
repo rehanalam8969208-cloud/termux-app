@@ -21,6 +21,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
@@ -87,8 +88,6 @@ public class ProManager {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_TRIAL_USED, true).apply();
     }
 
-    // --- Tools Store Cache & Installed State ---
-
     public static String getCachedToolsJson(Context ctx) {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_TOOLS_CACHE, "");
     }
@@ -96,6 +95,23 @@ public class ProManager {
     public static void saveCachedToolsJson(Context ctx, String json) {
         if (json == null) return;
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_TOOLS_CACHE, json).apply();
+    }
+
+    public static void prefetchToolsSilently(Context ctx) {
+        final Context appCtx = ctx.getApplicationContext();
+        new Thread(() -> {
+            try {
+                String json = httpGet(GITHUB_TOOLS_JSON_URL);
+                if (json != null && !json.trim().isEmpty()) {
+                    new JSONArray(json);
+                    String old = getCachedToolsJson(appCtx);
+                    if (!json.trim().equals(old.trim())) {
+                        saveCachedToolsJson(appCtx, json);
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }).start();
     }
 
     public static boolean isToolInstalled(Context ctx, String toolId, String checkPath) {
@@ -135,8 +151,6 @@ public class ProManager {
         void onStats(AdminStats stats, String error);
     }
 
-    // --- Live Users Tracking ---
-
     public static void registerUserPing(Context ctx) {
         final Context appCtx = ctx.getApplicationContext();
         new Thread(() -> {
@@ -162,8 +176,6 @@ public class ProManager {
             }
         }).start();
     }
-
-    // --- Broadcast Pop-up Checker for All Users ---
 
     public static void checkBroadcastPopup(final Activity activity) {
         if (activity == null) return;
@@ -293,8 +305,6 @@ public class ProManager {
         dialog.show();
     }
 
-    // --- Admin Panel Firebase Actions ---
-
     public static void fetchAdminStats(StatsCallback cb) {
         new Thread(() -> {
             try {
@@ -386,8 +396,6 @@ public class ProManager {
             }
         }).start();
     }
-
-    // --- Free Trial & Key Activation ---
 
     public static void activateFreeTrial(Context ctx, Callback cb) {
         if (isTrialUsedLocal(ctx)) {
