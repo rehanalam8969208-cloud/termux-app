@@ -1,32 +1,41 @@
 package com.termux.app;
 
-import com.termux.shared.termux.data.TermuxUrlUtils;
+import android.content.Intent;
+import android.os.Bundle;
+import android.widget.LinearLayout;
+import android.widget.Toast;
+import androidx.appcompat.app.AppCompatActivity;
+import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton;
+import com.termux.R;
 
-import org.junit.Assert;
-import org.junit.Test;
+public class DashboardActivity extends AppCompatActivity {
 
-import java.util.Collections;
-import java.util.LinkedHashSet;
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_dashboard);
 
-public class TermuxActivityTest {
+        ExtendedFloatingActionButton btnTerminal = findViewById(R.id.btn_open_terminal);
+        LinearLayout cardCommands = findViewById(R.id.card_commands);
+        LinearLayout cardFiles = findViewById(R.id.card_files);
+        LinearLayout cardWallpaper = findViewById(R.id.card_wallpaper);
 
-    private void assertUrlsAre(String text, String... urls) {
-        LinkedHashSet<String> expected = new LinkedHashSet<>();
-        Collections.addAll(expected, urls);
-        Assert.assertEquals(expected, TermuxUrlUtils.extractUrls(text));
+        // बॉटम बटन से असली टर्मिनल खोलें
+        btnTerminal.setOnClickListener(v -> {
+            Intent intent = new Intent(DashboardActivity.this, TermuxActivity.class);
+            startActivity(intent);
+        });
+
+        cardCommands.setOnClickListener(v ->
+            Toast.makeText(this, "Command Hub jald aa raha hai!", Toast.LENGTH_SHORT).show()
+        );
+
+        cardFiles.setOnClickListener(v ->
+            Toast.makeText(this, "File Explorer jald aa raha hai!", Toast.LENGTH_SHORT).show()
+        );
+
+        cardWallpaper.setOnClickListener(v ->
+            Toast.makeText(this, "Wallpaper picker jald aa raha hai!", Toast.LENGTH_SHORT).show()
+        );
     }
-
-    @Test
-    public void testExtractUrls() {
-        assertUrlsAre("hello http://example.com world", "http://example.com");
-
-        assertUrlsAre("http://example.com\nhttp://another.com", "http://example.com", "http://another.com");
-
-        assertUrlsAre("hello http://example.com world and http://more.example.com with secure https://more.example.com",
-            "http://example.com", "http://more.example.com", "https://more.example.com");
-
-        assertUrlsAre("hello https://example.com/#bar https://example.com/foo#bar",
-            "https://example.com/#bar", "https://example.com/foo#bar");
-    }
-
 }
