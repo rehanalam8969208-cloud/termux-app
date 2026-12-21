@@ -12,6 +12,8 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.termux.R;
+
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -63,9 +65,13 @@ public class CodeEditorActivity extends AppCompatActivity {
             saveFile();
             String cmd;
             String name = targetFile.getName().toLowerCase();
-            if (name.endsWith(".py")) cmd = "python "" + targetFile.getAbsolutePath() + """;
-            else if (name.endsWith(".sh")) cmd = "bash "" + targetFile.getAbsolutePath() + """;
-            else cmd = "cat "" + targetFile.getAbsolutePath() + """;
+            if (name.endsWith(".py")) {
+                cmd = "python \"" + targetFile.getAbsolutePath() + "\"";
+            } else if (name.endsWith(".sh")) {
+                cmd = "bash \"" + targetFile.getAbsolutePath() + "\"";
+            } else {
+                cmd = "cat \"" + targetFile.getAbsolutePath() + "\"";
+            }
             Intent i = new Intent();
             i.setClassName(getPackageName(), "com.termux.app.TermuxActivity");
             i.putExtra("rehan_auto_cmd", cmd);
