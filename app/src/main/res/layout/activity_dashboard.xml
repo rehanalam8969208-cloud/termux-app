@@ -267,7 +267,66 @@
                 android:textColor="@color/hub_text_muted"
                 android:textSize="10sp" />
 
-            <!-- Card 1: Command Hub -->
+            <!-- Card 1: Cloud Tools Store -->
+            <LinearLayout
+                android:id="@+id/card_tools_store"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:background="@drawable/glass_card"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="16dp">
+
+                <FrameLayout
+                    android:layout_width="46dp"
+                    android:layout_height="46dp"
+                    android:background="@drawable/icon_badge_cyan">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="center"
+                        android:src="@drawable/ic_hub_cpu"
+                        app:tint="@color/hub_accent_cyan" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="14dp"
+                    android:layout_marginRight="8dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:tag="font_sans_bold"
+                        android:text="Tools Store"
+                        android:textColor="@color/hub_text_primary"
+                        android:textSize="16sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:tag="font_sans"
+                        android:text="One-tap cloud tools, scripts &amp; live GitHub updates"
+                        android:textColor="@color/hub_text_secondary"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:src="@drawable/ic_hub_chevron_right"
+                    app:tint="@color/hub_text_muted" />
+            </LinearLayout>
+
+            <!-- Card 2: Command Hub -->
             <LinearLayout
                 android:id="@+id/card_commands"
                 android:layout_width="match_parent"
@@ -326,7 +385,7 @@
                     app:tint="@color/hub_text_muted" />
             </LinearLayout>
 
-            <!-- Card 2: File Explorer -->
+            <!-- Card 3: File Explorer -->
             <LinearLayout
                 android:id="@+id/card_files"
                 android:layout_width="match_parent"
@@ -385,7 +444,7 @@
                     app:tint="@color/hub_text_muted" />
             </LinearLayout>
 
-            <!-- Card 3: Wallpaper & Coder Theme -->
+            <!-- Card 4: Wallpaper & Coder Theme -->
             <LinearLayout
                 android:id="@+id/card_theme"
                 android:layout_width="match_parent"
@@ -433,6 +492,67 @@
                         android:layout_marginTop="3dp"
                         android:tag="font_sans"
                         android:text="Gallery wallpaper, color palette aur syntax setup"
+                        android:textColor="@color/hub_text_secondary"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:src="@drawable/ic_hub_chevron_right"
+                    app:tint="@color/hub_text_muted" />
+            </LinearLayout>
+
+            <!-- Card 5: Rehan Hub Pro -->
+            <LinearLayout
+                android:id="@+id/card_get_pro"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:background="@drawable/glass_card"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="16dp">
+
+                <FrameLayout
+                    android:layout_width="46dp"
+                    android:layout_height="46dp"
+                    android:background="@drawable/icon_badge_purple">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="center"
+                        android:src="@drawable/ic_hub_play"
+                        app:tint="#F59E0B" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="14dp"
+                    android:layout_marginRight="8dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tv_pro_card_title"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:tag="font_sans_bold"
+                        android:text="Rehan Hub Pro"
+                        android:textColor="#F59E0B"
+                        android:textSize="16sp" />
+
+                    <TextView
+                        android:id="@+id/tv_pro_card_subtitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:tag="font_sans"
+                        android:text="Unlock all Pro tools or start 3-day free trial"
                         android:textColor="@color/hub_text_secondary"
                         android:textSize="12sp" />
                 </LinearLayout>
