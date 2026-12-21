@@ -37,7 +37,7 @@ import java.util.Iterator;
 import java.util.List;
 
 public class ProManager {
-    public static final String FIREBASE_DB_URL = "https://rehanalam-eed30-default-rtdb.firebaseio.com";
+    public static final String FIREBASE_DB_URL = "https://rehanalam-eed30-default-rtdb.asia-southeast1.firebasedatabase.app";
     public static final String GITHUB_TOOLS_JSON_URL = "https://raw.githubusercontent.com/rehanalam8969208-cloud/zeeshan/main/tools.json";
     public static final String UPI_ID = "8271162035@ybl";
     public static final String PAYEE_NAME = "Rehan Alam";
@@ -472,34 +472,60 @@ public class ProManager {
     }
 
     public static String httpGet(String urlStr) throws Exception {
-        HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
-        conn.setRequestMethod("GET");
-        conn.setConnectTimeout(10000);
-        conn.setReadTimeout(10000);
-        int code = conn.getResponseCode();
-        if (code < 200 || code >= 300) return null;
-        BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
-        StringBuilder sb = new StringBuilder();
-        String line;
-        while ((line = br.readLine()) != null) sb.append(line);
-        br.close();
-        conn.disconnect();
-        return sb.toString();
+        String currentUrl = urlStr;
+        for (int i = 0; i < 3; i++) {
+            HttpURLConnection conn = (HttpURLConnection) new URL(currentUrl).openConnection();
+            conn.setRequestMethod("GET");
+            conn.setInstanceFollowRedirects(false);
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(10000);
+            int code = conn.getResponseCode();
+            if (code == 301 || code == 302 || code == 307 || code == 308) {
+                String loc = conn.getHeaderField("Location");
+                conn.disconnect();
+                if (loc == null || loc.isEmpty()) return null;
+                currentUrl = loc;
+                continue;
+            }
+            if (code < 200 || code >= 300) {
+                conn.disconnect();
+                return null;
+            }
+            BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null) sb.append(line);
+            br.close();
+            conn.disconnect();
+            return sb.toString();
+        }
+        return null;
     }
 
     public static boolean httpPut(String urlStr, String jsonBody) throws Exception {
-        HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
-        conn.setRequestMethod("PUT");
-        conn.setDoOutput(true);
-        conn.setConnectTimeout(10000);
-        conn.setReadTimeout(10000);
-        conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
-        try (OutputStream os = conn.getOutputStream()) {
-            os.write(jsonBody.getBytes(StandardCharsets.UTF_8));
+        String currentUrl = urlStr;
+        for (int i = 0; i < 3; i++) {
+            HttpURLConnection conn = (HttpURLConnection) new URL(currentUrl).openConnection();
+            conn.setRequestMethod("PUT");
+            conn.setInstanceFollowRedirects(false);
+            conn.setDoOutput(true);
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(10000);
+            conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+            try (OutputStream os = conn.getOutputStream()) {
+                os.write(jsonBody.getBytes(StandardCharsets.UTF_8));
+            }
+            int code = conn.getResponseCode();
+            conn.disconnect();
+            if (code == 301 || code == 302 || code == 307 || code == 308) {
+                String loc = conn.getHeaderField("Location");
+                if (loc == null || loc.isEmpty()) return false;
+                currentUrl = loc;
+                continue;
+            }
+            return code >= 200 && code < 300;
         }
-        int code = conn.getResponseCode();
-        conn.disconnect();
-        return code >= 200 && code < 300;
+        return false;
     }
 
     private static int dp(Context ctx, int val) {
