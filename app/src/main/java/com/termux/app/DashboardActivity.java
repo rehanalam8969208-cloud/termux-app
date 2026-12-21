@@ -6,6 +6,7 @@ import android.widget.LinearLayout;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton;
+import com.termux.R;
 
 public class DashboardActivity extends AppCompatActivity {
 
