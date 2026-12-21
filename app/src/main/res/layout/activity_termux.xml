@@ -4,60 +4,112 @@
     android:id="@+id/activity_termux_root_view"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
+    android:background="@color/hub_bg_deep"
     android:fitsSystemWindows="true"
-    android:background="@drawable/rehan">
+    android:orientation="vertical">
 
     <RelativeLayout
         android:id="@+id/activity_termux_root_relative_layout"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:layout_marginHorizontal="3dp"
+        android:layout_marginHorizontal="0dp"
         android:layout_marginVertical="0dp"
         android:orientation="vertical">
+
+        <!-- Unified Dynamic Wallpaper synced with Dashboard & Theme Studio -->
+        <ImageView
+            android:id="@+id/termux_bg_image"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="centerCrop"
+            android:src="@drawable/rehan" />
+
+        <!-- Auto-adaptive Dark Glass Scrim for crisp coder text legibility -->
+        <View
+            android:id="@+id/termux_bg_overlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="#B0060A13" />
 
         <androidx.drawerlayout.widget.DrawerLayout
             android:id="@+id/drawer_layout"
             android:layout_width="match_parent"
-            android:layout_alignParentTop="true"
+            android:layout_height="match_parent"
             android:layout_above="@+id/terminal_toolbar_view_pager"
-            android:layout_height="match_parent">
+            android:layout_alignParentTop="true">
 
             <com.termux.view.TerminalView
                 android:id="@+id/terminal_view"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
+                android:background="@android:color/transparent"
                 android:defaultFocusHighlightEnabled="false"
                 android:focusableInTouchMode="true"
+                android:paddingLeft="4dp"
+                android:paddingTop="4dp"
+                android:paddingRight="4dp"
                 android:scrollbarThumbVertical="@drawable/terminal_scroll_shape"
                 android:scrollbars="vertical"
                 tools:ignore="UnusedAttribute" />
 
             <LinearLayout
                 android:id="@+id/left_drawer"
-                android:layout_width="240dp"
+                android:layout_width="250dp"
                 android:layout_height="match_parent"
                 android:layout_gravity="start"
+                android:background="#EE080D18"
                 android:choiceMode="singleChoice"
+                android:descendantFocusability="blocksDescendants"
                 android:divider="@android:color/transparent"
                 android:dividerHeight="0dp"
-                android:descendantFocusability="blocksDescendants"
                 android:orientation="vertical"
-                android:background="?attr/termuxActivityDrawerBackground">
+                android:padding="10dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:gravity="center_vertical"
                     android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:id="@+id/open_hub_button"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_marginRight="8dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/glass_chip_active"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:layout_width="16dp"
+                            android:layout_height="16dp"
+                            android:layout_marginRight="6dp"
+                            android:src="@drawable/ic_hub_home"
+                            app:tint="@color/hub_accent_cyan" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:tag="font_mono_bold"
+                            android:text="REHAN HUB"
+                            android:textColor="@color/hub_accent_cyan"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+
                     <ImageButton
                         android:id="@+id/settings_button"
                         android:layout_width="40dp"
                         android:layout_height="40dp"
-                        android:src="@drawable/ic_settings"
-                        android:background="@null"
+                        android:background="@drawable/glass_icon_btn"
                         android:contentDescription="@string/action_open_settings"
-                        app:tint="?attr/termuxActivityDrawerImageTint" />
+                        android:padding="9dp"
+                        android:src="@drawable/ic_settings"
+                        app:tint="@color/hub_text_primary" />
                 </LinearLayout>
 
                 <ListView
@@ -81,7 +133,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="@string/action_toggle_soft_keyboard" />
+                        android:text="@string/action_toggle_soft_keyboard"
+                        android:textColor="@color/hub_text_primary" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/new_session_button"
@@ -89,7 +142,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="@string/action_new_session" />
+                        android:text="@string/action_new_session"
+                        android:textColor="@color/hub_accent_cyan" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -97,11 +151,15 @@
 
         <androidx.viewpager.widget.ViewPager
             android:id="@+id/terminal_toolbar_view_pager"
-            android:visibility="gone"
             android:layout_width="match_parent"
-            android:layout_height="37.5dp"
-            android:background="@color/black"
-            android:layout_alignParentBottom="true" />
+            android:layout_height="42dp"
+            android:layout_alignParentBottom="true"
+            android:background="@drawable/extra_keys_bar_bg"
+            android:paddingLeft="3dp"
+            android:paddingTop="3dp"
+            android:paddingRight="3dp"
+            android:paddingBottom="3dp"
+            android:visibility="gone" />
 
     </RelativeLayout>
 

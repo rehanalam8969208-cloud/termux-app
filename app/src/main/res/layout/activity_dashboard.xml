@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/hub_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@color/hub_bg_deep"
     android:fitsSystemWindows="true">
 
     <ImageView
@@ -16,275 +18,467 @@
         android:id="@+id/bg_overlay"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#77000000" />
+        android:background="#A6060A13" />
 
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:fillViewport="true">
+        android:fillViewport="true"
+        android:scrollbars="none">
 
         <LinearLayout
+            android:id="@+id/hub_content"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:clipToPadding="false"
             android:orientation="vertical"
-            android:paddingLeft="20dp"
+            android:paddingLeft="18dp"
             android:paddingTop="18dp"
-            android:paddingRight="20dp"
-            android:paddingBottom="100dp"
-            android:clipToPadding="false">
+            android:paddingRight="18dp"
+            android:paddingBottom="108dp">
 
-            <!-- हेडर: 3-लाइन मेन्यू + टाइटल + डार्क/लाइट टॉगल -->
-            <RelativeLayout
+            <!-- Top Header: 3-line Menu | Title | Theme Studio shortcut -->
+            <LinearLayout
+                android:id="@+id/hub_header"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="20dp">
+                android:layout_marginBottom="20dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-                <LinearLayout
+                <ImageButton
                     android:id="@+id/btn_menu"
-                    android:layout_width="42dp"
-                    android:layout_height="42dp"
-                    android:layout_alignParentLeft="true"
-                    android:layout_centerVertical="true"
-                    android:background="@drawable/glass_card"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:orientation="vertical"
-                    android:padding="10dp">
-
-                    <View
-                        android:layout_width="18dp"
-                        android:layout_height="2dp"
-                        android:background="#FFFFFF" />
-
-                    <View
-                        android:layout_width="18dp"
-                        android:layout_height="2dp"
-                        android:layout_marginTop="4dp"
-                        android:background="#FFFFFF" />
-
-                    <View
-                        android:layout_width="18dp"
-                        android:layout_height="2dp"
-                        android:layout_marginTop="4dp"
-                        android:background="#FFFFFF" />
-                </LinearLayout>
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="@drawable/glass_icon_btn"
+                    android:contentDescription="Command Hub Menu"
+                    android:padding="11dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_hub_menu"
+                    app:tint="@color/hub_accent_cyan" />
 
                 <LinearLayout
-                    android:layout_width="match_parent"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_centerVertical="true"
-                    android:layout_marginLeft="12dp"
-                    android:layout_marginRight="10dp"
-                    android:layout_toLeftOf="@+id/btn_theme_toggle"
-                    android:layout_toRightOf="@id/btn_menu"
+                    android:layout_marginLeft="14dp"
+                    android:layout_marginRight="12dp"
+                    android:layout_weight="1"
                     android:orientation="vertical">
 
                     <TextView
                         android:id="@+id/tv_title"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:tag="font_sans_bold"
                         android:text="Rehan Hub"
-                        android:textColor="#FFFFFF"
-                        android:textSize="24sp"
-                        android:textStyle="bold" />
+                        android:textColor="@color/hub_text_primary"
+                        android:textSize="22sp" />
 
-                    <TextView
-                        android:id="@+id/tv_subtitle"
+                    <LinearLayout
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Custom Termux Workspace"
-                        android:textColor="#CCCCCC"
-                        android:textSize="12sp" />
+                        android:layout_marginTop="2dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <View
+                            android:layout_width="7dp"
+                            android:layout_height="7dp"
+                            android:layout_marginRight="6dp"
+                            android:background="@drawable/status_dot_green" />
+
+                        <TextView
+                            android:id="@+id/tv_subtitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:letterSpacing="0.06"
+                            android:tag="font_mono"
+                            android:text="TERMUX // CODER WORKSPACE"
+                            android:textColor="@color/hub_text_secondary"
+                            android:textSize="10sp" />
+                    </LinearLayout>
                 </LinearLayout>
 
-                <TextView
-                    android:id="@+id/btn_theme_toggle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_alignParentRight="true"
-                    android:layout_centerVertical="true"
-                    android:background="@drawable/glass_card"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:paddingLeft="14dp"
-                    android:paddingTop="9dp"
-                    android:paddingRight="14dp"
-                    android:paddingBottom="9dp"
-                    android:text="Light"
-                    android:textColor="#FFFFFF"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-            </RelativeLayout>
+                <ImageButton
+                    android:id="@+id/btn_theme_quick"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="@drawable/glass_icon_btn"
+                    android:contentDescription="Wallpaper and Coder Theme"
+                    android:padding="11dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_hub_palette"
+                    app:tint="@color/hub_text_primary" />
+            </LinearLayout>
 
-            <!-- लाइव सिस्टम स्टेटस कार्ड -->
+            <!-- Compact Live System Telemetry Card -->
             <LinearLayout
                 android:id="@+id/card_status"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="14dp"
-                android:background="@drawable/glass_card"
+                android:layout_marginBottom="18dp"
+                android:background="@drawable/glass_card_subtle"
                 android:orientation="vertical"
-                android:padding="14dp">
+                android:padding="16dp">
 
-                <TextView
-                    android:id="@+id/tv_status_label"
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="SYSTEM STATUS"
-                    android:textColor="#B0BEC5"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-                <TextView
-                    android:id="@+id/tv_status_value"
-                    android:layout_width="wrap_content"
+                    <ImageView
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:layout_marginRight="8dp"
+                        android:src="@drawable/ic_hub_cpu"
+                        app:tint="@color/hub_accent_cyan" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:letterSpacing="0.08"
+                        android:tag="font_mono_bold"
+                        android:text="SYSTEM TELEMETRY"
+                        android:textColor="@color/hub_accent_cyan"
+                        android:textSize="11sp" />
+
+                    <TextView
+                        android:id="@+id/tv_shell_badge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/icon_badge_green"
+                        android:paddingLeft="8dp"
+                        android:paddingTop="3dp"
+                        android:paddingRight="8dp"
+                        android:paddingBottom="3dp"
+                        android:tag="font_mono_bold"
+                        android:text="BASH"
+                        android:textColor="@color/hub_accent_green"
+                        android:textSize="10sp" />
+                </LinearLayout>
+
+                <!-- RAM Meter -->
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:fontFamily="monospace"
-                    android:text="Checking RAM and storage..."
-                    android:textColor="#FFFFFF"
-                    android:textSize="13sp" />
+                    android:layout_marginTop="12dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:tag="font_mono"
+                        android:text="RAM FREE"
+                        android:textColor="@color/hub_text_secondary"
+                        android:textSize="11sp" />
+
+                    <TextView
+                        android:id="@+id/tv_ram_value"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:tag="font_mono_bold"
+                        android:text="-- / -- GB"
+                        android:textColor="@color/hub_text_primary"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <ProgressBar
+                    android:id="@+id/pb_ram"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="6dp"
+                    android:layout_marginTop="5dp"
+                    android:max="100"
+                    android:progress="40"
+                    android:progressDrawable="@drawable/progress_coder_cyan" />
+
+                <!-- Storage Meter -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:tag="font_mono"
+                        android:text="STORAGE FREE"
+                        android:textColor="@color/hub_text_secondary"
+                        android:textSize="11sp" />
+
+                    <TextView
+                        android:id="@+id/tv_disk_value"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:tag="font_mono_bold"
+                        android:text="-- GB"
+                        android:textColor="@color/hub_text_primary"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <ProgressBar
+                    android:id="@+id/pb_disk"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="6dp"
+                    android:layout_marginTop="5dp"
+                    android:max="100"
+                    android:progress="60"
+                    android:progressDrawable="@drawable/progress_coder_green" />
             </LinearLayout>
 
-            <!-- कार्ड 1: Linux Style टर्मिनल -->
-            <LinearLayout
-                android:id="@+id/card_linux"
+            <!-- Section label: Quick Run Pills -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:letterSpacing="0.08"
+                android:tag="font_mono_bold"
+                android:text="QUICK RUN"
+                android:textColor="@color/hub_text_muted"
+                android:textSize="10sp" />
+
+            <HorizontalScrollView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="14dp"
-                android:background="@drawable/glass_card"
-                android:clickable="true"
-                android:focusable="true"
-                android:orientation="vertical"
-                android:padding="18dp">
+                android:layout_marginBottom="18dp"
+                android:scrollbars="none">
 
-                <TextView
-                    android:id="@+id/tv_linux_title"
+                <LinearLayout
+                    android:id="@+id/quick_run_strip"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Linux Colorful Terminal"
-                    android:textColor="#FFFFFF"
-                    android:textSize="18sp"
-                    android:textStyle="bold" />
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
 
-                <TextView
-                    android:id="@+id/tv_linux_desc"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="Fish shell, syntax colors aur neon cursor setup"
-                    android:textColor="#B0BEC5"
-                    android:textSize="13sp" />
-            </LinearLayout>
+            <!-- Section label: Modules -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:letterSpacing="0.08"
+                android:tag="font_mono_bold"
+                android:text="MODULES"
+                android:textColor="@color/hub_text_muted"
+                android:textSize="10sp" />
 
-            <!-- कार्ड 2: कमांड हब -->
+            <!-- Card 1: Command Hub -->
             <LinearLayout
                 android:id="@+id/card_commands"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="14dp"
+                android:layout_marginBottom="12dp"
                 android:background="@drawable/glass_card"
                 android:clickable="true"
                 android:focusable="true"
-                android:orientation="vertical"
-                android:padding="18dp">
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="16dp">
 
-                <TextView
-                    android:id="@+id/tv_cmd_title"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Command Hub"
-                    android:textColor="#FFFFFF"
-                    android:textSize="18sp"
-                    android:textStyle="bold" />
+                <FrameLayout
+                    android:layout_width="46dp"
+                    android:layout_height="46dp"
+                    android:background="@drawable/icon_badge_cyan">
 
-                <TextView
-                    android:id="@+id/tv_cmd_desc"
-                    android:layout_width="wrap_content"
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="center"
+                        android:src="@drawable/ic_hub_command"
+                        app:tint="@color/hub_accent_cyan" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="Proxy, updates aur custom commands add/run karein"
-                    android:textColor="#B0BEC5"
-                    android:textSize="13sp" />
+                    android:layout_marginLeft="14dp"
+                    android:layout_marginRight="8dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:tag="font_sans_bold"
+                        android:text="Command Hub"
+                        android:textColor="@color/hub_text_primary"
+                        android:textSize="16sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:tag="font_sans"
+                        android:text="One-tap auto-run shortcuts aur custom scripts"
+                        android:textColor="@color/hub_text_secondary"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:src="@drawable/ic_hub_chevron_right"
+                    app:tint="@color/hub_text_muted" />
             </LinearLayout>
 
-            <!-- कार्ड 3: फ़ाइल एक्सप्लोरर -->
+            <!-- Card 2: File Explorer -->
             <LinearLayout
                 android:id="@+id/card_files"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="14dp"
+                android:layout_marginBottom="12dp"
                 android:background="@drawable/glass_card"
                 android:clickable="true"
                 android:focusable="true"
-                android:orientation="vertical"
-                android:padding="18dp">
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="16dp">
 
-                <TextView
-                    android:id="@+id/tv_files_title"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="File Explorer"
-                    android:textColor="#FFFFFF"
-                    android:textSize="18sp"
-                    android:textStyle="bold" />
+                <FrameLayout
+                    android:layout_width="46dp"
+                    android:layout_height="46dp"
+                    android:background="@drawable/icon_badge_green">
 
-                <TextView
-                    android:id="@+id/tv_files_desc"
-                    android:layout_width="wrap_content"
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="center"
+                        android:src="@drawable/ic_hub_folder"
+                        app:tint="@color/hub_accent_green" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="Termux files browse, preview, create aur delete karein"
-                    android:textColor="#B0BEC5"
-                    android:textSize="13sp" />
+                    android:layout_marginLeft="14dp"
+                    android:layout_marginRight="8dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:tag="font_sans_bold"
+                        android:text="File Explorer"
+                        android:textColor="@color/hub_text_primary"
+                        android:textSize="16sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:tag="font_sans"
+                        android:text="Files browse, code edit, create aur delete karein"
+                        android:textColor="@color/hub_text_secondary"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:src="@drawable/ic_hub_chevron_right"
+                    app:tint="@color/hub_text_muted" />
             </LinearLayout>
 
-            <!-- कार्ड 4: वॉलपेपर और थीम -->
+            <!-- Card 3: Wallpaper & Coder Theme -->
             <LinearLayout
-                android:id="@+id/card_wallpaper"
+                android:id="@+id/card_theme"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="14dp"
+                android:layout_marginBottom="12dp"
                 android:background="@drawable/glass_card"
                 android:clickable="true"
                 android:focusable="true"
-                android:orientation="vertical"
-                android:padding="18dp">
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="16dp">
 
-                <TextView
-                    android:id="@+id/tv_wall_title"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Wallpaper &amp; Theme"
-                    android:textColor="#FFFFFF"
-                    android:textSize="18sp"
-                    android:textStyle="bold" />
+                <FrameLayout
+                    android:layout_width="46dp"
+                    android:layout_height="46dp"
+                    android:background="@drawable/icon_badge_purple">
 
-                <TextView
-                    android:id="@+id/tv_wall_desc"
-                    android:layout_width="wrap_content"
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="center"
+                        android:src="@drawable/ic_hub_image"
+                        app:tint="@color/hub_accent_purple" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="Gallery photo chunein aur background darkness badlein"
-                    android:textColor="#B0BEC5"
-                    android:textSize="13sp" />
+                    android:layout_marginLeft="14dp"
+                    android:layout_marginRight="8dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:tag="font_sans_bold"
+                        android:text="Wallpaper &amp; Coder Studio"
+                        android:textColor="@color/hub_text_primary"
+                        android:textSize="16sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:tag="font_sans"
+                        android:text="Gallery wallpaper, color palette aur syntax setup"
+                        android:textColor="@color/hub_text_secondary"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:src="@drawable/ic_hub_chevron_right"
+                    app:tint="@color/hub_text_muted" />
             </LinearLayout>
 
         </LinearLayout>
     </ScrollView>
 
-    <!-- बॉटम सेंटर टर्मिनल बटन -->
-    <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+    <!-- Bottom Center Glowing Terminal Pill -->
+    <LinearLayout
         android:id="@+id/btn_open_terminal"
         android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_height="52dp"
         android:layout_alignParentBottom="true"
         android:layout_centerHorizontal="true"
-        android:layout_marginBottom="26dp"
-        android:text="&gt;_ Terminal"
-        android:textColor="#000000"
-        android:textStyle="bold"
-        app:backgroundTint="#FFFFFF" />
+        android:layout_marginBottom="24dp"
+        android:background="@drawable/glass_pill_primary"
+        android:clickable="true"
+        android:elevation="10dp"
+        android:focusable="true"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:paddingLeft="26dp"
+        android:paddingRight="28dp">
+
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_marginRight="10dp"
+            android:src="@drawable/ic_hub_terminal"
+            app:tint="#04101C" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:letterSpacing="0.06"
+            android:tag="font_mono_bold"
+            android:text="TERMINAL"
+            android:textColor="#04101C"
+            android:textSize="14sp" />
+    </LinearLayout>
 
 </RelativeLayout>
