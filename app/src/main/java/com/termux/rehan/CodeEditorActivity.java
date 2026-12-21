@@ -3,7 +3,6 @@ package com.termux.rehan;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
-import android.content.Intent;
 import android.os.Bundle;
 import android.widget.Button;
 import android.widget.EditText;
@@ -13,11 +12,13 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.termux.R;
+import com.termux.app.HubThemeHelper;
 
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 
 public class CodeEditorActivity extends AppCompatActivity {
 
@@ -30,6 +31,7 @@ public class CodeEditorActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        HubThemeHelper.applyDarkSystemBars(this);
         setContentView(R.layout.activity_code_editor);
 
         TextView tvTitle = findViewById(R.id.tv_editor_filename);
@@ -58,24 +60,24 @@ public class CodeEditorActivity extends AppCompatActivity {
         btnSave.setOnClickListener(v -> saveFile());
         btnCopy.setOnClickListener(v -> {
             ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-            cm.setPrimaryClip(ClipData.newPlainText("code", etCode.getText().toString()));
+            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("code", etCode.getText().toString()));
             Toast.makeText(this, "Code copied", Toast.LENGTH_SHORT).show();
         });
         btnRun.setOnClickListener(v -> {
             saveFile();
+            String safePath = targetFile.getAbsolutePath().replace("'", "'\\''");
+            String name = targetFile.getName().toLowerCase(Locale.US);
             String cmd;
-            String name = targetFile.getName().toLowerCase();
             if (name.endsWith(".py")) {
-                cmd = "python \"" + targetFile.getAbsolutePath() + "\"";
+                cmd = "python '" + safePath + "'";
             } else if (name.endsWith(".sh")) {
-                cmd = "bash \"" + targetFile.getAbsolutePath() + "\"";
+                cmd = "bash '" + safePath + "'";
+            } else if (name.endsWith(".js")) {
+                cmd = "node '" + safePath + "'";
             } else {
-                cmd = "cat \"" + targetFile.getAbsolutePath() + "\"";
+                cmd = "cat '" + safePath + "'";
             }
-            Intent i = new Intent();
-            i.setClassName(getPackageName(), "com.termux.app.TermuxActivity");
-            i.putExtra("rehan_auto_cmd", cmd);
-            startActivity(i);
+            HubThemeHelper.openTerminal(this, cmd);
         });
     }
 
