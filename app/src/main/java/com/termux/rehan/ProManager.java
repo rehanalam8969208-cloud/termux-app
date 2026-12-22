@@ -38,6 +38,7 @@ import java.util.List;
 
 public class ProManager {
     public static final String FIREBASE_DB_URL = "https://rehanalam-eed30-default-rtdb.asia-southeast1.firebasedatabase.app";
+    public static final String GITHUB_TOOLS_DIR_API = "https://api.github.com/repos/rehanalam8969208-cloud/zeeshan/contents/tools";
     public static final String GITHUB_TOOLS_JSON_URL = "https://raw.githubusercontent.com/rehanalam8969208-cloud/zeeshan/main/tools.json";
     public static final String UPI_ID = "8271162035@ybl";
     public static final String PAYEE_NAME = "Rehan Alam";
@@ -49,6 +50,7 @@ public class ProManager {
     private static final String KEY_TRIAL_USED = "trial_used";
     private static final String KEY_FIRST_SEEN = "first_seen_ts";
     private static final String KEY_TOOLS_CACHE = "cached_tools_json";
+    private static final String KEY_TOOLS_LAST_SYNC = "cached_tools_last_sync";
     private static final String KEY_LAST_BROADCAST_ID = "last_seen_broadcast_id";
     private static final String PREFIX_TOOL_INSTALLED = "tool_installed_";
 
@@ -94,24 +96,80 @@ public class ProManager {
 
     public static void saveCachedToolsJson(Context ctx, String json) {
         if (json == null) return;
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_TOOLS_CACHE, json).apply();
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_TOOLS_CACHE, json)
+                .putLong(KEY_TOOLS_LAST_SYNC, System.currentTimeMillis())
+                .apply();
     }
 
-    public static void prefetchToolsSilently(Context ctx) {
-        final Context appCtx = ctx.getApplicationContext();
-        new Thread(() -> {
+    /**
+     * Reads every individual .json file inside zeeshan/tools/ folder directly from GitHub
+     * without needing GitHub Actions. Falls back to tools.json if tools/ is empty or rate-limited.
+     */
+    public static String fetchAllToolsJson(Context ctx, boolean force) {
+        try {
+            if (!force && ctx != null) {
+                SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+                long lastSync = sp.getLong(KEY_TOOLS_LAST_SYNC, 0L);
+                String cached = sp.getString(KEY_TOOLS_CACHE, "");
+                if (!cached.trim().isEmpty() && (System.currentTimeMillis() - lastSync) < 90_000L) {
+                    return cached;
+                }
+            }
+
+            JSONArray merged = new JSONArray();
             try {
-                String json = httpGet(GITHUB_TOOLS_JSON_URL);
-                if (json != null && !json.trim().isEmpty()) {
-                    new JSONArray(json);
-                    String old = getCachedToolsJson(appCtx);
-                    if (!json.trim().equals(old.trim())) {
-                        saveCachedToolsJson(appCtx, json);
+                String dirRes = httpGet(GITHUB_TOOLS_DIR_API);
+                if (dirRes != null && dirRes.trim().startsWith("[")) {
+                    JSONArray files = new JSONArray(dirRes);
+                    for (int i = 0; i < files.length(); i++) {
+                        JSONObject fObj = files.optJSONObject(i);
+                        if (fObj == null) continue;
+                        String name = fObj.optString("name", "");
+                        String dlUrl = fObj.optString("download_url", "");
+                        if (!name.toLowerCase().endsWith(".json") || dlUrl.isEmpty()) continue;
+                        try {
+                            String raw = httpGet(dlUrl);
+                            if (raw == null) continue;
+                            String trimmed = raw.trim();
+                            if (trimmed.startsWith("[")) {
+                                JSONArray sub = new JSONArray(trimmed);
+                                for (int j = 0; j < sub.length(); j++) {
+                                    JSONObject tool = sub.optJSONObject(j);
+                                    if (tool != null) merged.put(tool);
+                                }
+                            } else if (trimmed.startsWith("{")) {
+                                merged.put(new JSONObject(trimmed));
+                            }
+                        } catch (Exception ignored) {
+                        }
                     }
                 }
             } catch (Exception ignored) {
             }
-        }).start();
+
+            if (merged.length() > 0) {
+                String out = merged.toString();
+                if (ctx != null) saveCachedToolsJson(ctx, out);
+                return out;
+            }
+
+            // Fallback to main tools.json
+            String single = httpGet(GITHUB_TOOLS_JSON_URL);
+            if (single != null && !single.trim().isEmpty()) {
+                new JSONArray(single);
+                if (ctx != null) saveCachedToolsJson(ctx, single.trim());
+                return single.trim();
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    public static void prefetchToolsSilently(Context ctx) {
+        final Context appCtx = ctx.getApplicationContext();
+        new Thread(() -> fetchAllToolsJson(appCtx, false)).start();
     }
 
     public static boolean isToolInstalled(Context ctx, String toolId, String checkPath) {
@@ -479,6 +537,10 @@ public class ProManager {
             conn.setInstanceFollowRedirects(false);
             conn.setConnectTimeout(10000);
             conn.setReadTimeout(10000);
+            conn.setRequestProperty("User-Agent", "RehanHub-Android");
+            if (currentUrl.contains("api.github.com")) {
+                conn.setRequestProperty("Accept", "application/vnd.github.v3+json");
+            }
             int code = conn.getResponseCode();
             if (code == 301 || code == 302 || code == 307 || code == 308) {
                 String loc = conn.getHeaderField("Location");
@@ -511,6 +573,7 @@ public class ProManager {
             conn.setDoOutput(true);
             conn.setConnectTimeout(10000);
             conn.setReadTimeout(10000);
+            conn.setRequestProperty("User-Agent", "RehanHub-Android");
             conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
             try (OutputStream os = conn.getOutputStream()) {
                 os.write(jsonBody.getBytes(StandardCharsets.UTF_8));
