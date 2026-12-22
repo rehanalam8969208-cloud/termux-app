@@ -8,18 +8,20 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.ServiceConnection;
-import android.graphics.Color;
 import android.content.res.ColorStateList;
-import android.graphics.drawable.RippleDrawable;
+import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.util.TypedValue;
 import android.view.ContextMenu;
 import android.view.ContextMenu.ContextMenuInfo;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.Menu;
 import android.view.MenuItem;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -33,34 +35,36 @@ import android.widget.RelativeLayout;
 import android.widget.Toast;
 
 import com.termux.R;
+import com.termux.app.activities.HelpActivity;
+import com.termux.app.activities.SettingsActivity;
 import com.termux.app.api.file.FileReceiverActivity;
 import com.termux.app.terminal.TermuxActivityRootView;
+import com.termux.app.terminal.TermuxSessionsListViewController;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
+import com.termux.app.terminal.TermuxTerminalViewClient;
+import com.termux.app.terminal.io.TerminalToolbarViewPager;
 import com.termux.app.terminal.io.TermuxTerminalExtraKeys;
+import com.termux.rehan.TerminalSoundEngine;
 import com.termux.shared.activities.ReportActivity;
 import com.termux.shared.activity.ActivityUtils;
 import com.termux.shared.activity.media.AppCompatActivityUtils;
-import com.termux.shared.data.IntentUtils;
 import com.termux.shared.android.PermissionUtils;
 import com.termux.shared.data.DataUtils;
+import com.termux.shared.data.IntentUtils;
+import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.TermuxConstants.TERMUX_APP.TERMUX_ACTIVITY;
-import com.termux.app.activities.HelpActivity;
-import com.termux.app.activities.SettingsActivity;
+import com.termux.shared.termux.TermuxUtils;
 import com.termux.shared.termux.crash.TermuxCrashUtils;
-import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
-import com.termux.app.terminal.TermuxSessionsListViewController;
-import com.termux.app.terminal.io.TerminalToolbarViewPager;
-import com.termux.app.terminal.TermuxTerminalViewClient;
 import com.termux.shared.termux.extrakeys.ExtraKeysView;
 import com.termux.shared.termux.interact.TextInputDialogUtils;
-import com.termux.shared.logger.Logger;
-import com.termux.shared.termux.TermuxUtils;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties;
 import com.termux.shared.termux.theme.TermuxThemeUtils;
 import com.termux.shared.theme.NightMode;
 import com.termux.shared.view.ViewUtils;
 import com.termux.terminal.TerminalSession;
 import com.termux.view.TerminalView;
+import com.termux.view.TerminalViewClient;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -69,6 +73,8 @@ import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.viewpager.widget.ViewPager;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.util.Arrays;
 
 public final class TermuxActivity extends AppCompatActivity implements ServiceConnection {
@@ -82,6 +88,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private TermuxAppSharedPreferences mPreferences;
     private TermuxAppSharedProperties mProperties;
+    private TerminalSoundEngine mSoundEngine;
 
     TermuxActivityRootView mTermuxActivityRootView;
     View mTermuxActivityBottomSpaceView;
@@ -118,6 +125,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private static final int CONTEXT_MENU_HELP_ID = 7;
     private static final int CONTEXT_MENU_SETTINGS_ID = 8;
     private static final int CONTEXT_MENU_REPORT_ID = 9;
+    private static final int CONTEXT_MENU_TOGGLE_TYPING_SOUND = 12;
 
     private static final String ARG_TERMINAL_TOOLBAR_TEXT_INPUT = "terminal_toolbar_text_input";
     private static final String ARG_ACTIVITY_RECREATED = "activity_recreated";
@@ -132,6 +140,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mIsActivityRecreated = savedInstanceState.getBoolean(ARG_ACTIVITY_RECREATED, false);
 
         CoderThemeInstaller.ensureInstalled(this);
+        mSoundEngine = new TerminalSoundEngine(this);
 
         ReportActivity.deleteReportInfoFilesOlderThanXDays(this, 14, false);
 
@@ -209,6 +218,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         TermuxUtils.sendTermuxOpenedBroadcast(this);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event != null && event.getAction() == KeyEvent.ACTION_DOWN && mSoundEngine != null) {
+            mSoundEngine.playForKeyCode(event.getKeyCode());
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     @Override
@@ -333,6 +350,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public void onDestroy() {
         super.onDestroy();
         Logger.logDebug(LOG_TAG, "onDestroy");
+        if (mSoundEngine != null) {
+            mSoundEngine.release();
+            mSoundEngine = null;
+        }
         if (mIsInvalidState) return;
         if (mTermuxService != null) {
             mTermuxService.unsetTermuxTerminalSessionClient();
@@ -437,7 +458,32 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mTermuxTerminalViewClient = new TermuxTerminalViewClient(this, mTermuxTerminalSessionActivityClient);
 
         mTerminalView = findViewById(R.id.terminal_view);
-        mTerminalView.setTerminalViewClient(mTermuxTerminalViewClient);
+        TerminalViewClient clientToBind = mTermuxTerminalViewClient;
+        try {
+            clientToBind = (TerminalViewClient) Proxy.newProxyInstance(
+                TerminalViewClient.class.getClassLoader(),
+                new Class<?>[]{TerminalViewClient.class},
+                (proxy, method, args) -> {
+                    String mName = method.getName();
+                    if (mSoundEngine != null && args != null && args.length > 0 && args[0] instanceof Integer) {
+                        if ("onCodePoint".equals(mName)) {
+                            mSoundEngine.playForCodePoint((Integer) args[0]);
+                        } else if ("onKeyDown".equals(mName)) {
+                            mSoundEngine.playForKeyCode((Integer) args[0]);
+                        }
+                    }
+                    try {
+                        return method.invoke(mTermuxTerminalViewClient, args);
+                    } catch (InvocationTargetException ite) {
+                        throw ite.getTargetException();
+                    }
+                }
+            );
+        } catch (Throwable ignored) {
+            clientToBind = mTermuxTerminalViewClient;
+        }
+
+        mTerminalView.setTerminalViewClient(clientToBind);
         mTerminalView.setBackgroundColor(Color.TRANSPARENT);
 
         if (mTermuxTerminalViewClient != null)
@@ -563,6 +609,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         });
     }
 
+    @SuppressLint("ClickableViewAccessibility")
     private void applyCoderExtraKeysStyle() {
         final ExtraKeysView ekv = mExtraKeysView;
         if (ekv == null) return;
@@ -598,6 +645,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         }
 
                         styleSingleExtraKey(btn, radiusPx);
+                        btn.setOnTouchListener((v, ev) -> {
+                            if (ev.getAction() == MotionEvent.ACTION_DOWN && mSoundEngine != null) {
+                                mSoundEngine.playKey();
+                            }
+                            return false;
+                        });
                     }
                 }
             } catch (Exception ignored) {
@@ -671,6 +724,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         menu.add(Menu.NONE, CONTEXT_MENU_RESET_TERMINAL_ID, Menu.NONE, R.string.action_reset_terminal);
         menu.add(Menu.NONE, CONTEXT_MENU_KILL_PROCESS_ID, Menu.NONE, getResources().getString(R.string.action_kill_process, getCurrentSession().getPid())).setEnabled(currentSession.isRunning());
         menu.add(Menu.NONE, CONTEXT_MENU_STYLING_ID, Menu.NONE, R.string.action_style_terminal);
+        menu.add(Menu.NONE, CONTEXT_MENU_TOGGLE_TYPING_SOUND, Menu.NONE, "Typing Sound")
+            .setCheckable(true).setChecked(TerminalSoundEngine.isEnabled(this));
         menu.add(Menu.NONE, CONTEXT_MENU_TOGGLE_KEEP_SCREEN_ON, Menu.NONE, R.string.action_toggle_keep_screen_on).setCheckable(true).setChecked(mPreferences.shouldKeepScreenOn());
         menu.add(Menu.NONE, CONTEXT_MENU_HELP_ID, Menu.NONE, R.string.action_open_help);
         menu.add(Menu.NONE, CONTEXT_MENU_SETTINGS_ID, Menu.NONE, R.string.action_open_settings);
@@ -710,6 +765,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return true;
             case CONTEXT_MENU_STYLING_ID:
                 showStylingDialog();
+                return true;
+            case CONTEXT_MENU_TOGGLE_TYPING_SOUND:
+                boolean enabled = TerminalSoundEngine.toggle(this);
+                showToast(enabled ? "Typing Sound: ON" : "Typing Sound: OFF", false);
                 return true;
             case CONTEXT_MENU_TOGGLE_KEEP_SCREEN_ON:
                 toggleKeepScreenOn();
