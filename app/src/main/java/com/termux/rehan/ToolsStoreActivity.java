@@ -60,7 +60,7 @@ public class ToolsStoreActivity extends AppCompatActivity {
             tvStatus.setText("Preparing tools...");
         }
 
-        silentSyncFromGitHub(true);
+        silentSyncFromGitHub();
     }
 
     @Override
@@ -70,15 +70,20 @@ public class ToolsStoreActivity extends AppCompatActivity {
         if (cached != null && !cached.trim().isEmpty()) {
             renderTools(cached);
         }
-        silentSyncFromGitHub(false);
+        silentSyncFromGitHub();
     }
 
-    private void silentSyncFromGitHub(boolean force) {
+    private void silentSyncFromGitHub() {
         new Thread(() -> {
             try {
-                String json = ProManager.fetchAllToolsJson(this, force);
+                String json = ProManager.fetchAllToolsJson();
                 if (json == null || json.trim().isEmpty()) return;
+                new JSONArray(json);
                 String cleanNew = json.trim();
+                String old = ProManager.getCachedToolsJson(this).trim();
+                if (!cleanNew.equals(old)) {
+                    ProManager.saveCachedToolsJson(this, cleanNew);
+                }
                 if (!cleanNew.equals(lastRenderedJson)) {
                     runOnUiThread(() -> {
                         if (!isFinishing() && !isDestroyed()) {

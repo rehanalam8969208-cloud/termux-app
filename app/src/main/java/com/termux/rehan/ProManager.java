@@ -33,8 +33,11 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 public class ProManager {
     public static final String FIREBASE_DB_URL = "https://rehanalam-eed30-default-rtdb.asia-southeast1.firebasedatabase.app";
@@ -50,7 +53,6 @@ public class ProManager {
     private static final String KEY_TRIAL_USED = "trial_used";
     private static final String KEY_FIRST_SEEN = "first_seen_ts";
     private static final String KEY_TOOLS_CACHE = "cached_tools_json";
-    private static final String KEY_TOOLS_LAST_SYNC = "cached_tools_last_sync";
     private static final String KEY_LAST_BROADCAST_ID = "last_seen_broadcast_id";
     private static final String PREFIX_TOOL_INSTALLED = "tool_installed_";
 
@@ -96,80 +98,91 @@ public class ProManager {
 
     public static void saveCachedToolsJson(Context ctx, String json) {
         if (json == null) return;
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit()
-                .putString(KEY_TOOLS_CACHE, json)
-                .putLong(KEY_TOOLS_LAST_SYNC, System.currentTimeMillis())
-                .apply();
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_TOOLS_CACHE, json).apply();
     }
 
     /**
-     * Reads every individual .json file inside zeeshan/tools/ folder directly from GitHub
-     * without needing GitHub Actions. Falls back to tools.json if tools/ is empty or rate-limited.
+     * Reads every individual .json file inside zeeshan/tools/ directly via GitHub API
+     * (no GitHub Actions required) and merges them with tools.json fallback/extras.
      */
-    public static String fetchAllToolsJson(Context ctx, boolean force) {
-        try {
-            if (!force && ctx != null) {
-                SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-                long lastSync = sp.getLong(KEY_TOOLS_LAST_SYNC, 0L);
-                String cached = sp.getString(KEY_TOOLS_CACHE, "");
-                if (!cached.trim().isEmpty() && (System.currentTimeMillis() - lastSync) < 90_000L) {
-                    return cached;
-                }
-            }
+    public static String fetchAllToolsJson() {
+        JSONArray merged = new JSONArray();
+        Set<String> seenIds = new HashSet<>();
 
-            JSONArray merged = new JSONArray();
-            try {
-                String dirRes = httpGet(GITHUB_TOOLS_DIR_API);
-                if (dirRes != null && dirRes.trim().startsWith("[")) {
-                    JSONArray files = new JSONArray(dirRes);
-                    for (int i = 0; i < files.length(); i++) {
-                        JSONObject fObj = files.optJSONObject(i);
-                        if (fObj == null) continue;
-                        String name = fObj.optString("name", "");
-                        String dlUrl = fObj.optString("download_url", "");
-                        if (!name.toLowerCase().endsWith(".json") || dlUrl.isEmpty()) continue;
-                        try {
-                            String raw = httpGet(dlUrl);
-                            if (raw == null) continue;
-                            String trimmed = raw.trim();
-                            if (trimmed.startsWith("[")) {
-                                JSONArray sub = new JSONArray(trimmed);
-                                for (int j = 0; j < sub.length(); j++) {
-                                    JSONObject tool = sub.optJSONObject(j);
-                                    if (tool != null) merged.put(tool);
-                                }
-                            } else if (trimmed.startsWith("{")) {
-                                merged.put(new JSONObject(trimmed));
-                            }
-                        } catch (Exception ignored) {
-                        }
+        // 1. Load individual JSON files from zeeshan/tools/ folder
+        try {
+            String dirListing = httpGet(GITHUB_TOOLS_DIR_API);
+            if (dirListing != null && dirListing.trim().startsWith("[")) {
+                JSONArray files = new JSONArray(dirListing);
+                for (int i = 0; i < files.length(); i++) {
+                    JSONObject fObj = files.optJSONObject(i);
+                    if (fObj == null) continue;
+                    String fName = fObj.optString("name", "");
+                    String dlUrl = fObj.optString("download_url", "");
+                    if (!fName.toLowerCase(Locale.US).endsWith(".json") || dlUrl.isEmpty()) continue;
+                    try {
+                        String raw = httpGet(dlUrl);
+                        if (raw != null) appendToolsFromRawJson(raw.trim(), merged, seenIds);
+                    } catch (Exception ignored) {
                     }
                 }
-            } catch (Exception ignored) {
-            }
-
-            if (merged.length() > 0) {
-                String out = merged.toString();
-                if (ctx != null) saveCachedToolsJson(ctx, out);
-                return out;
-            }
-
-            // Fallback to main tools.json
-            String single = httpGet(GITHUB_TOOLS_JSON_URL);
-            if (single != null && !single.trim().isEmpty()) {
-                new JSONArray(single);
-                if (ctx != null) saveCachedToolsJson(ctx, single.trim());
-                return single.trim();
             }
         } catch (Exception ignored) {
         }
-        return null;
+
+        // 2. Also load root tools.json (adds any tools not already in tools/ folder, and acts as fallback)
+        try {
+            String rootJson = httpGet(GITHUB_TOOLS_JSON_URL);
+            if (rootJson != null) {
+                appendToolsFromRawJson(rootJson.trim(), merged, seenIds);
+            }
+        } catch (Exception ignored) {
+        }
+
+        return merged.length() > 0 ? merged.toString() : null;
+    }
+
+    private static void appendToolsFromRawJson(String raw, JSONArray target, Set<String> seenIds) {
+        if (raw == null || raw.isEmpty()) return;
+        try {
+            if (raw.startsWith("[")) {
+                JSONArray arr = new JSONArray(raw);
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject obj = arr.optJSONObject(i);
+                    addUniqueTool(obj, target, seenIds);
+                }
+            } else if (raw.startsWith("{")) {
+                JSONObject obj = new JSONObject(raw);
+                addUniqueTool(obj, target, seenIds);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static void addUniqueTool(JSONObject obj, JSONArray target, Set<String> seenIds) {
+        if (obj == null) return;
+        String key = obj.optString("id", obj.optString("name", "")).trim().toLowerCase(Locale.US);
+        if (key.isEmpty()) return;
+        if (seenIds.add(key)) {
+            target.put(obj);
+        }
     }
 
     public static void prefetchToolsSilently(Context ctx) {
         final Context appCtx = ctx.getApplicationContext();
-        new Thread(() -> fetchAllToolsJson(appCtx, false)).start();
+        new Thread(() -> {
+            try {
+                String json = fetchAllToolsJson();
+                if (json != null && !json.trim().isEmpty()) {
+                    new JSONArray(json);
+                    String old = getCachedToolsJson(appCtx);
+                    if (!json.trim().equals(old.trim())) {
+                        saveCachedToolsJson(appCtx, json);
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }).start();
     }
 
     public static boolean isToolInstalled(Context ctx, String toolId, String checkPath) {
@@ -490,7 +503,7 @@ public class ProManager {
     }
 
     public static void verifyUnlockKey(Context ctx, String rawKey, Callback cb) {
-        String key = rawKey == null ? "" : rawKey.trim().toUpperCase();
+        String key = rawKey == null ? "" : rawKey.trim().toUpperCase(Locale.US);
         if (key.isEmpty()) {
             cb.onResult(false, "Please enter a valid unlock key.");
             return;
